@@ -4,6 +4,14 @@ Connect Hubitat to a PetHubLocal custom Sure Petcare hub using an MQTT broker. O
 
 PetHubLocal custom hub firmware is Peter's project. This repository provides the Hubitat integration.
 
+## MQTT setup
+
+1. Set up an MQTT broker such as Mosquitto on an always-on device reachable by Hubitat and PetHubLocal. Create a broker username and password and allow the account to publish and subscribe under `PetHubLocal`.
+2. In PetHubLocal, open **Configuration → MQTT & Home Assistant**. Enable **MQTT**, enter the **Broker URI** (for example `mqtt://192.168.1.100:1883`), and enter the **Username** and **Password** you set up on the broker. Leave **PetHubLocal Base Topic** as `PetHubLocal` and the generated **MQTT Client ID** unchanged. Save the configuration.
+3. Install this integration using HPM, then add **PetHubLocal Manager** under **Apps → Add User App**. Enter the same broker address using Hubitat's format (`tcp://192.168.1.100:1883`), the broker username and password, and the same base topic. Save the app.
+
+The app creates the cat flap and registered-pet devices as discovery messages arrive. Home Assistant discovery and IEEE debugging can remain disabled.
+
 ## Install with Hubitat Package Manager
 
 1. Install Hubitat Package Manager (HPM) if it is not already installed.

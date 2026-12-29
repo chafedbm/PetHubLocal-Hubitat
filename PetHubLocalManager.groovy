@@ -5,7 +5,7 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer())
 
-String appVer() { "2.1.1" }
+String appVer() { "2.1.2" }
 
 preferences {
     page(name: "mainPage")
@@ -21,9 +21,22 @@ def mainPage() {
         }
         section("Discovery") {
             paragraph "The app creates a device for each registered pet on each cat flap. No manual device creation is needed."
-            paragraph "MQTT status: " + (getChildDevice(bridgeDni())?.currentValue("mqttStatus") ?: "not connected")
+            String status = getChildDevice(bridgeDni())?.currentValue("mqttStatus") ?: "not connected"
+            paragraph mqttStatusDisplay(status)
         }
     }
+}
+
+private String mqttStatusDisplay(String status) {
+    Map colors = ["connected": "#16803c", "connecting": "#ad7000",
+        "authentication rejected": "#dc3545", "connection failed": "#dc3545", "invalid broker URL": "#dc3545",
+        "subscription failed": "#dc3545", "disconnected": "#dc3545"]
+    String color = colors[status] ?: "#777777"
+    String label = colors.containsKey(status) || status in ["not connected", "configuration required"] ? status : "unknown"
+    String hint = status == "authentication rejected" ? " Check the broker username, password and account permissions." :
+        status == "connection failed" ? " Check the broker address, port and network connection." :
+        status == "invalid broker URL" ? " Enter tcp://host:port, for example tcp://192.168.1.100:1883." : ""
+    return "MQTT status: <span style='color:${color};font-weight:bold'>${label}</span>${hint}"
 }
 
 def installed() { initialize() }

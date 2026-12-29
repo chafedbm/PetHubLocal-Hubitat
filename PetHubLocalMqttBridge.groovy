@@ -13,7 +13,7 @@ metadata {
     }
 }
 
-String deviceVer() { "2.1.0" }
+String deviceVer() { "2.1.1" }
 
 def initialize() { connectBroker() }
 def installed() { }
@@ -30,14 +30,28 @@ def connectBroker() {
             reportStatus("configuration required")
             return
         }
-        interfaces.mqtt.connect(config.url, "Hubitat-PHL-" + device.id, config.user, config.password)
+        if (!validBrokerUrl(config.url.toString())) {
+            reportStatus("invalid broker URL")
+            return
+        }
         reportStatus("connecting")
+        interfaces.mqtt.connect(config.url, "Hubitat-PHL-" + device.id, config.user, config.password)
         runIn(2, "subscribeTopics", [overwrite: true])
         runEvery1Minute("checkConnection")
     } catch (Exception e) {
-        reportStatus("connection failed")
+        reportStatus(mqttFailureStatus(e.message))
         log.warn "PetHubLocal MQTT connection failed (" + e.class.simpleName + ")"
         runEvery1Minute("checkConnection")
+    }
+}
+
+private boolean validBrokerUrl(String value) {
+    try {
+        URI uri = new URI(value)
+        return uri.scheme == "tcp" && uri.host && uri.port >= 1 && uri.port <= 65535 &&
+            !uri.userInfo && !uri.query && !uri.fragment && !uri.path
+    } catch (Exception ignored) {
+        return false
     }
 }
 
@@ -63,11 +77,20 @@ def checkConnection() {
 def mqttClientStatus(String status) {
     if (status?.startsWith("Error")) {
         state.subscribed = false
-        reportStatus("disconnected")
+        reportStatus(mqttFailureStatus(status))
         runIn(10, "checkConnection", [overwrite: true])
     } else if (status?.startsWith("Status: Connection succeeded")) {
         runIn(2, "subscribeTopics", [overwrite: true])
     }
+}
+
+private String mqttFailureStatus(String detail) {
+    String message = (detail ?: "").toLowerCase(Locale.ROOT)
+    if (["bad user name or password", "bad username or password", "not authorized", "not authorised",
+         "unauthorized", "authentication failed", "bad credentials"].any { message.contains(it) }) {
+        return "authentication rejected"
+    }
+    return "connection failed"
 }
 
 def parse(String message) {

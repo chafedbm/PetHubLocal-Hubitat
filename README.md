@@ -12,6 +12,8 @@ PetHubLocal custom hub firmware is Peter's project. This repository provides the
 
 The app creates the cat flap and registered-pet devices as discovery messages arrive. Home Assistant discovery and IEEE debugging can remain disabled.
 
+The app shows connection status in color. An invalid broker URL is rejected before connecting. If a valid address cannot be reached, check the address, port and network. Authentication rejection is shown when Hubitat reports it; some brokers return only a generic connection failure.
+
 ## Install with Hubitat Package Manager
 
 1. Install Hubitat Package Manager (HPM) if it is not already installed.

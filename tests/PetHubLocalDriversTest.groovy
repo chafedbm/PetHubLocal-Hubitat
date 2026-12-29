@@ -11,6 +11,16 @@ def bridgeBinding = new Binding([
 ])
 def bridge = new GroovyShell(bridgeBinding).parse(new File("PetHubLocalMqttBridge.groovy"))
 bridge.run()
+assert bridge.mqttFailureStatus("Bad user name or password") == "authentication rejected"
+assert bridge.mqttFailureStatus("Not authorized to connect") == "authentication rejected"
+assert bridge.mqttFailureStatus("Connection timed out") == "connection failed"
+assert bridge.mqttFailureStatus(null) == "connection failed"
+assert bridge.validBrokerUrl("tcp://192.168.1.100:1883")
+assert bridge.validBrokerUrl("tcp://blueiris:1883")
+assert !bridge.validBrokerUrl("192.168.1.100")
+assert !bridge.validBrokerUrl("mqtt://192.168.1.100:1883")
+assert !bridge.validBrokerUrl("tcp://192.168.1.100:99999")
+assert !bridge.validBrokerUrl("tcp://user:password@192.168.1.100:1883")
 bridge.publishInsideOnly("AABBCCDDEEFF0011", "123", "true")
 assert published == [[topic: "PetHubLocal/api/device/AABBCCDDEEFF0011/setinsideonly",
                       payload: [pet_id: 123, inside_only: true], qos: 1, retained: false]]

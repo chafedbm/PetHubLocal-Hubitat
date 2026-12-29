@@ -5,19 +5,26 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer())
 
-String appVer() { "2.1.2" }
+String appVer() { "2.1.3" }
 
 preferences {
     page(name: "mainPage")
 }
 
 def mainPage() {
-    dynamicPage(name: "mainPage", title: "PetHubLocal Manager", install: true, uninstall: true) {
+    Map pageOptions = [name: "mainPage", title: "PetHubLocal Manager", install: true, uninstall: true]
+    if (state.testStarted && now() - (state.testStarted as Long) < 30000) pageOptions.refreshInterval = 5
+    dynamicPage(pageOptions) {
         section("MQTT broker") {
             input "broker", "text", title: "Broker URL (for example tcp://192.168.1.10:1883)", required: true
             input "mqttUser", "text", title: "Username", required: true
             input "mqttPassword", "password", title: "Password", required: true
             input "topicBase", "text", title: "PetHubLocal base topic", defaultValue: "PetHubLocal", required: true
+            if (getChildDevice(bridgeDni())) {
+                input "testMqtt", "button", title: "Save & test connection"
+            } else {
+                paragraph "Select Done to install the app, then reopen it to test the connection."
+            }
         }
         section("Discovery") {
             paragraph "The app creates a device for each registered pet on each cat flap. No manual device creation is needed."
@@ -25,6 +32,18 @@ def mainPage() {
             paragraph mqttStatusDisplay(status)
         }
     }
+}
+
+def appButtonHandler(String buttonName) {
+    if (buttonName == "testMqtt") {
+        state.testStarted = now()
+        // Hubitat saves submitted inputs after the button handler returns.
+        runIn(2, "testMqttConnection", [overwrite: true])
+    }
+}
+
+def testMqttConnection() {
+    getChildDevice(bridgeDni())?.connectBroker()
 }
 
 private String mqttStatusDisplay(String status) {

@@ -22,9 +22,11 @@ class TestChild {
 def children = [:]
 def warnings = []
 def stateMap = [:]
+def scheduled = []
 def binding = new Binding([
     definition: { Map ignored -> }, preferences: { Closure ignored -> },
     app: [id: 42], state: stateMap, topicBase: "PetHubLocal",
+    now: { -> 123456L }, runIn: { int delay, String method, Map options -> scheduled << [delay, method, options] },
     broker: "tcp://blueiris:1883", mqttUser: "test", mqttPassword: "test",
     log: [warn: { String message -> warnings << message }],
     getChildDevice: { String id -> children[id] },
@@ -38,6 +40,12 @@ def binding = new Binding([
 def manager = new GroovyShell(binding).parse(new File("PetHubLocalManager.groovy"))
 manager.run()
 manager.initialize()
+manager.appButtonHandler("testMqtt")
+assert stateMap.testStarted == 123456L
+assert scheduled == [[2, "testMqttConnection", [overwrite: true]]]
+manager.testMqttConnection()
+assert manager.mqttStatusDisplay("connected").contains("#16803c")
+assert manager.mqttStatusDisplay("connection failed").contains("#dc3545")
 def send = { String topic, Map data -> manager.receiveMqtt(topic, JsonOutput.toJson(data)) }
 def hub = "0011223344556677"
 send("PetHubLocal/config/devices/" + hub + "/3001/config",

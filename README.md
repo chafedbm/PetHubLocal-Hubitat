@@ -50,7 +50,9 @@ State comes from the custom hub. A command remains pending until reported state 
 
 HPM checks the package manifest for a newer version according to its update settings. Choose **Update** in HPM to install an available release or enable automatic updates for this package in HPM settings. The installation URL stays the same.
 
-For maintainers, update the Groovy files and their embedded versions, increment `version` and `dateReleased` in `packageManifest.json`, add release notes, and push to `main`. Keep manifest component IDs and URLs stable. A code change alone does not announce an HPM update.
+For maintainers, increment the embedded version of each changed Groovy file and its matching `version` in that component's manifest entry. Update `dateReleased` and `releaseNotes`, then push to `main`. Keep component IDs and URLs stable. A code change alone does not announce an HPM update.
+
+The top-level manifest version is held at `2.1.4` as a migration marker for installations made before component versioning. The migration can reinstall all four files once. Leave that marker unchanged for routine releases so HPM compares component versions. HPM can then select only the changed components.
 
 ## Manual installation
 

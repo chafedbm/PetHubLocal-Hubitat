@@ -2,6 +2,8 @@
 
 Connect Hubitat to a PetHubLocal custom Sure Petcare hub using an MQTT broker. One app creates the bridge, cat flap and registered-pet devices automatically.
 
+PetHubLocal custom hub firmware is Peter's project. This repository provides the Hubitat integration.
+
 ## Install with Hubitat Package Manager
 
 1. Install Hubitat Package Manager (HPM) if it is not already installed.

@@ -1,0 +1,12 @@
+{
+  "author": "PetHubLocal contributors",
+  "gitHubUrl": "https://github.com/chafedbm/PetHubLocal-Hubitat",
+  "packages": [
+    {
+      "name": "PetHubLocal for Hubitat",
+      "category": "Integrations",
+      "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/packageManifest.json",
+      "description": "Connect Hubitat to a PetHubLocal custom hub through MQTT."
+    }
+  ]
+}

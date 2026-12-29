@@ -1,0 +1,43 @@
+{
+  "packageName": "PetHubLocal for Hubitat",
+  "minimumHEVersion": "2.3.0",
+  "author": "PetHubLocal contributors",
+  "version": "2.1.1",
+  "dateReleased": "2026-12-29",
+  "licenseFile": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/LICENSE",
+  "documentationLink": "https://github.com/chafedbm/PetHubLocal-Hubitat#readme",
+  "releaseNotes": "Initial HPM package with configurable MQTT broker and automatic device creation.",
+  "apps": [
+    {
+      "id": "4df94346-c4bf-41a7-b9ef-3cb61bcacbec",
+      "name": "PetHubLocal Manager",
+      "namespace": "local.pethublocal",
+      "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalManager.groovy",
+      "required": true,
+      "oauth": false
+    }
+  ],
+  "drivers": [
+    {
+      "id": "83e8d615-2a40-4de8-b7d5-ca6cc9d46c00",
+      "name": "PetHubLocal MQTT Bridge",
+      "namespace": "local.pethublocal",
+      "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalMqttBridge.groovy",
+      "required": true
+    },
+    {
+      "id": "5541b976-e2d2-491f-8779-aff134605955",
+      "name": "PetHubLocal Pet",
+      "namespace": "local.pethublocal",
+      "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalPet.groovy",
+      "required": true
+    },
+    {
+      "id": "dba22f77-e1e2-4f03-9301-ecb394fedc3e",
+      "name": "PetHubLocal Cat Flap",
+      "namespace": "local.pethublocal",
+      "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalCatFlap.groovy",
+      "required": true
+    }
+  ]
+}

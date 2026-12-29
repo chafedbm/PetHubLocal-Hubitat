@@ -1,0 +1,47 @@
+# PetHubLocal for Hubitat
+
+Connect Hubitat to a PetHubLocal custom Sure Petcare hub using an MQTT broker. One app creates the bridge, cat flap and registered-pet devices automatically.
+
+## Install with Hubitat Package Manager
+
+1. Install Hubitat Package Manager (HPM) if it is not already installed.
+2. In HPM choose **Install** → **From a URL** and enter:
+
+   `https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/packageManifest.json`
+
+3. Finish the HPM installation. In Hubitat choose **Apps** → **Add User App** → **PetHubLocal Manager**.
+4. Enter the broker URL (for example `tcp://192.168.1.10:1883`), MQTT username and password. Leave the base topic as `PetHubLocal` unless you changed it on the custom hub. Save the app.
+5. Check the app's MQTT status and the automatically created devices under **Devices**. The custom hub must be connected to the same broker and publishing its discovery state.
+
+You can also add the [custom repository](https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/repository.json) in HPM settings. The package URL above works without waiting for inclusion in HPM's default catalog.
+
+## Requirements
+
+- A working PetHubLocal custom hub paired with the cat flap and configured to use MQTT.
+- An MQTT broker reachable by both Hubitat and the custom hub. Mosquitto is one option. A broker on an existing always-on computer is fine. Use a dedicated account with permission to read the discovery topics and publish commands on the configured base topic. Keep the broker on your trusted network.
+- Hubitat must be able to resolve the broker hostname or reach its IP address and port. An IP address is often simplest. The app does not install a broker or configure the custom hub.
+
+No virtual devices need to be created manually. If you already installed the app or drivers by hand, use HPM's **Match Up** where available and review the matches before accepting, or remove the unused manual installation before installing the package. Avoid running two managers against the same hub.
+
+## What gets installed
+
+- **PetHubLocal Manager** is the Hubitat app that stores broker settings, discovers devices and creates children.
+- **PetHubLocal MQTT Bridge** maintains the single broker connection.
+- **PetHubLocal Pet** provides presence and an indoor-only switch per confirmed pet on each flap. Switch on requests indoor only; off requests normal access.
+- **PetHubLocal Cat Flap** provides flap-wide lock modes and four native curfew periods. Individual pet schedules can be built in Rule Machine using the pet switches.
+
+State comes from the custom hub. A command remains pending until reported state confirms it and times out after 90 seconds. Keep the doorway secured during the first live permission test. Device events follow Hubitat's retention settings; this integration has no separate long-term movement database.
+
+## Updates
+
+HPM checks the package manifest for a newer version according to its update settings. Choose **Update** in HPM to install an available release or enable automatic updates for this package in HPM settings. The installation URL stays the same.
+
+For maintainers, update the Groovy files and their embedded versions, increment `version` and `dateReleased` in `packageManifest.json`, add release notes, and push to `main`. Keep manifest component IDs and URLs stable. A code change alone does not announce an HPM update.
+
+## Manual installation
+
+If needed, save the three driver files in **Drivers Code** and `PetHubLocalManager.groovy` in **Apps Code**. Then add and configure the app as above.
+
+## Verification
+
+Groovy compilation and simulated discovery and routing tests passed against the observed custom-hub topic formats. Hubitat installation and live permission changes have not yet been verified.

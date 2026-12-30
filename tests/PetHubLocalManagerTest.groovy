@@ -41,8 +41,10 @@ def manager = new GroovyShell(binding).parse(new File("PetHubLocalManager.groovy
 manager.run()
 manager.initialize()
 manager.appButtonHandler("testMqtt")
-assert stateMap.testStarted == 123456L
 assert scheduled == [[2, "testMqttConnection", [overwrite: true]]]
+manager.appButtonHandler("refreshMqttStatus")
+assert scheduled.size() == 1
+assert !new File("PetHubLocalManager.groovy").text.contains("refreshInterval")
 manager.testMqttConnection()
 assert manager.mqttStatusDisplay("connected").contains("#16803c")
 assert manager.mqttStatusDisplay("connection failed").contains("#dc3545")

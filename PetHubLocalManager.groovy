@@ -5,7 +5,7 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer())
 
-String appVer() { "2.1.4" }
+String appVer() { "2.1.5" }
 
 preferences {
     page(name: "mainPage")
@@ -13,11 +13,9 @@ preferences {
 
 def mainPage() {
     Map pageOptions = [name: "mainPage", title: "PetHubLocal Manager", install: true, uninstall: true]
-    if (state.testStarted && now() - (state.testStarted as Long) < 30000) pageOptions.refreshInterval = 5
     def bridge = getChildDevice(bridgeDni())
     String rawStatus = bridge?.currentValue("mqttStatus") ?: "not connected"
     def deadline = bridge?.currentValue("connectionDeadline")
-    if (rawStatus == "connecting" && deadline && now() < (deadline as Long) + 20000L) pageOptions.refreshInterval = 5
     dynamicPage(pageOptions) {
         section("MQTT broker") {
             input "broker", "text", title: "Broker URL (for example tcp://192.168.1.10:1883)", required: true
@@ -26,6 +24,7 @@ def mainPage() {
             input "topicBase", "text", title: "PetHubLocal base topic", defaultValue: "PetHubLocal", required: true
             if (getChildDevice(bridgeDni())) {
                 input "testMqtt", "button", title: "Save & test connection"
+                input "refreshMqttStatus", "button", title: "Refresh status"
             } else {
                 paragraph "Select Done to install the app, then reopen it to test the connection."
             }
@@ -45,7 +44,6 @@ private String effectiveMqttStatus(String status, Object deadline) {
 
 def appButtonHandler(String buttonName) {
     if (buttonName == "testMqtt") {
-        state.testStarted = now()
         // Hubitat saves submitted inputs after the button handler returns.
         runIn(2, "testMqttConnection", [overwrite: true])
     }

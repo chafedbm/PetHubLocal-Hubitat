@@ -6,7 +6,7 @@
   "dateReleased": "2026-12-29",
   "licenseFile": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/LICENSE",
   "documentationLink": "https://github.com/chafedbm/PetHubLocal-Hubitat#readme",
-  "releaseNotes": "Add a 10-second connection watchdog and timeout status.",
+  "releaseNotes": "Prevent automatic page refresh from interrupting broker address edits. Add manual status refresh.",
   "apps": [
     {
       "id": "4df94346-c4bf-41a7-b9ef-3cb61bcacbec",
@@ -15,7 +15,7 @@
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalManager.groovy",
       "required": true,
       "oauth": false,
-      "version": "2.1.4"
+      "version": "2.1.5"
     }
   ],
   "drivers": [

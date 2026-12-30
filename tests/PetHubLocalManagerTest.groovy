@@ -58,6 +58,14 @@ rendered.paragraphs.clear()
 manager.mainPage()
 assert rendered.options.refreshInterval == 3
 assert rendered.paragraphs.any { it.contains("authentication rejected") }
+children["PHL-42-bridge"].values.mqttStatus = "connected"
+rendered.inputs.clear()
+rendered.paragraphs.clear()
+manager.mainPage()
+assert !rendered.options.containsKey("refreshInterval")
+assert rendered.inputs.toString().contains("Broker URL")
+assert rendered.paragraphs.any { it.contains("connected") }
+assert !stateMap.showTestStatus
 clock.time = 123456L
 rendered.inputs.clear()
 manager.appButtonHandler("editMqttSettings")

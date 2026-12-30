@@ -5,19 +5,23 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer())
 
-String appVer() { "2.1.7" }
+String appVer() { "2.1.8" }
 
 preferences {
     page(name: "mainPage")
 }
 
 def mainPage() {
-    boolean testing = state.showTestStatus == true && state.testStarted != null
-    Map pageOptions = [name: "mainPage", title: "PetHubLocal Manager", install: true, uninstall: true]
-    if (testing) pageOptions.refreshInterval = 3
     def bridge = getChildDevice(bridgeDni())
     String rawStatus = bridge?.currentValue("mqttStatus") ?: "not connected"
     def deadline = bridge?.currentValue("connectionDeadline")
+    boolean testing = state.showTestStatus == true && state.testStarted != null
+    if (testing && now() - (state.testStarted as Long) >= 3000L && rawStatus == "connected") {
+        state.remove("showTestStatus")
+        testing = false
+    }
+    Map pageOptions = [name: "mainPage", title: "PetHubLocal Manager", install: true, uninstall: true]
+    if (testing) pageOptions.refreshInterval = 3
     dynamicPage(pageOptions) {
         if (testing) {
             section("MQTT connection test") {

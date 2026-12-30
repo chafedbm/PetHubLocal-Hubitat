@@ -68,6 +68,7 @@ assert scheduled == [[2, "testMqttConnection", [overwrite: true]]]
 manager.mainPage()
 assert rendered.options.refreshInterval == 3
 assert rendered.inputs.toString().contains("editMqttSettings")
+assert rendered.inputs.toString().contains("Back")
 assert !rendered.inputs.toString().contains("Broker URL")
 clock.time += 25000L
 children["PHL-42-bridge"].values.mqttStatus = "authentication rejected"

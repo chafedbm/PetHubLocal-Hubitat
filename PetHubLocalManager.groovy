@@ -5,7 +5,7 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer(), installOnOpen: true)
 
-String appVer() { "3.1.0" }
+String appVer() { "3.1.1" }
 
 preferences {
     page(name: "mainPage")
@@ -30,7 +30,7 @@ def mainPage() {
                 boolean starting = now() - (state.testStarted as Long) < 3000L
                 String status = starting ? "connecting" : effectiveMqttStatus(rawStatus, deadline)
                 paragraph mqttStatusDisplay(status)
-                input "editMqttSettings", "button", title: "Edit broker settings"
+                input "editMqttSettings", "button", title: "Back"
             }
         } else {
             section("MQTT broker") {

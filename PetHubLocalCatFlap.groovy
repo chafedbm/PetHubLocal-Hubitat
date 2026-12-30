@@ -8,9 +8,9 @@ metadata {
         command "setCurfewEnabled", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
                                      [name: "enabled", type: "ENUM", constraints: ["on", "off"]]]
         command "setCurfewStart", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
-                                   [name: "time HH:mm", type: "STRING"]]
+                                   [name: "time (24-hour HH:mm)", type: "STRING"]]
         command "setCurfewEnd", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
-                                 [name: "time HH:mm", type: "STRING"]]
+                                 [name: "time (24-hour HH:mm)", type: "STRING"]]
         command "applyPetState", [[name: "stateJson", type: "STRING"]]
         command "markPending", [[name: "stateJson", type: "STRING"]]
         command "failPending"
@@ -35,7 +35,7 @@ metadata {
     }
 }
 
-String deviceVer() { "2.1.1" }
+String deviceVer() { "2.1.2" }
 
 def setFlapMode(String mode) { parent.requestFlapCommand(device.deviceNetworkId, "mode", "1", mode) }
 def setPetAccess(String petId, String mode) { parent.requestDoorPetAccess(device.deviceNetworkId, petId, mode) }

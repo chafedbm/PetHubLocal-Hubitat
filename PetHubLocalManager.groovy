@@ -5,24 +5,26 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer())
 
-String appVer() { "2.1.6" }
+String appVer() { "2.1.7" }
 
 preferences {
     page(name: "mainPage")
 }
 
 def mainPage() {
-    boolean testing = state.showTestStatus == true && state.testStarted && now() - (state.testStarted as Long) < 120000L
+    boolean testing = state.showTestStatus == true && state.testStarted != null
     Map pageOptions = [name: "mainPage", title: "PetHubLocal Manager", install: true, uninstall: true]
-    if (testing && now() - (state.testStarted as Long) < 20000L) pageOptions.refreshInterval = 3
+    if (testing) pageOptions.refreshInterval = 3
     def bridge = getChildDevice(bridgeDni())
     String rawStatus = bridge?.currentValue("mqttStatus") ?: "not connected"
     def deadline = bridge?.currentValue("connectionDeadline")
     dynamicPage(pageOptions) {
         if (testing) {
             section("MQTT connection test") {
-                boolean pending = state.testPending && now() - (state.testStarted as Long) < 15000L
-                String status = pending ? "connecting" : state.testPending ? "connection timed out" : effectiveMqttStatus(rawStatus, deadline)
+                // The bridge can block in connect(); app state may not be saved until it returns.
+                // Read the bridge directly after the short scheduling delay.
+                boolean starting = now() - (state.testStarted as Long) < 3000L
+                String status = starting ? "connecting" : effectiveMqttStatus(rawStatus, deadline)
                 paragraph mqttStatusDisplay(status)
                 input "editMqttSettings", "button", title: "Edit broker settings"
             }
@@ -55,7 +57,6 @@ def appButtonHandler(String buttonName) {
     if (buttonName == "testMqtt") {
         state.showTestStatus = true
         state.testStarted = now()
-        state.testPending = true
         // Hubitat saves submitted inputs after the button handler returns.
         runIn(2, "testMqttConnection", [overwrite: true])
     } else if (buttonName == "editMqttSettings") {
@@ -64,7 +65,6 @@ def appButtonHandler(String buttonName) {
 }
 
 def testMqttConnection() {
-    state.testPending = false
     getChildDevice(bridgeDni())?.connectBroker()
 }
 

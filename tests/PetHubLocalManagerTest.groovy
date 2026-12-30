@@ -24,10 +24,11 @@ def warnings = []
 def stateMap = [:]
 def scheduled = []
 def rendered = [inputs: [], paragraphs: []]
+def clock = [time: 123456L]
 def binding = new Binding([
     definition: { Map ignored -> }, preferences: { Closure ignored -> },
     app: [id: 42], state: stateMap, topicBase: "PetHubLocal",
-    now: { -> 123456L }, runIn: { int delay, String method, Map options -> scheduled << [delay, method, options] },
+    now: { -> clock.time }, runIn: { int delay, String method, Map options -> scheduled << [delay, method, options] },
     dynamicPage: { Map options, Closure body -> rendered.options = options; body.call() },
     section: { String title, Closure body -> body.call() },
     input: { Object... args -> rendered.inputs << args.toList() },
@@ -51,6 +52,13 @@ manager.mainPage()
 assert rendered.options.refreshInterval == 3
 assert rendered.inputs.toString().contains("editMqttSettings")
 assert !rendered.inputs.toString().contains("Broker URL")
+clock.time += 25000L
+children["PHL-42-bridge"].values.mqttStatus = "authentication rejected"
+rendered.paragraphs.clear()
+manager.mainPage()
+assert rendered.options.refreshInterval == 3
+assert rendered.paragraphs.any { it.contains("authentication rejected") }
+clock.time = 123456L
 rendered.inputs.clear()
 manager.appButtonHandler("editMqttSettings")
 manager.mainPage()

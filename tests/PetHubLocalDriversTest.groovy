@@ -56,3 +56,41 @@ assert events.contains([name: "switch", value: "on"])
 assert events.contains([name: "syncStatus", value: "state reported"])
 assert !stateMap.containsKey("pending")
 println "PetHubLocal bridge and pet driver tests passed"
+
+def clock = [time: 1000L]
+def connectionState = [:]
+def jobs = []
+def connectionEvents = []
+def transport = [
+    connected: false,
+    disconnect: { clock },
+]
+transport.disconnect = { transport.connected = false }
+transport.isConnected = { transport.connected }
+transport.connect = { String url, String client, String user, String password -> }
+transport.subscribe = { String topic -> }
+def connectionBinding = new Binding([
+    metadata: { Closure ignored -> }, state: connectionState, device: [id: 7],
+    interfaces: [mqtt: transport], now: { -> clock.time },
+    parent: [brokerConfig: { [url: "tcp://broker:1883", user: "user", password: "test", topics: ["PetHubLocal/#"]] },
+             bridgeStatus: { String ignored -> }],
+    unschedule: { -> }, runIn: { int delay, String method, Map options -> jobs << [delay, method, options] },
+    runEvery1Minute: { String ignored -> }, sendEvent: { Map event -> connectionEvents << event }
+])
+def connectionBridge = new GroovyShell(connectionBinding).parse(new File("PetHubLocalMqttBridge.groovy"))
+connectionBridge.run()
+connectionBridge.connectBroker()
+assert connectionState.mqttPhase == "connecting"
+assert jobs.any { it[0] == 10 && it[1] == "connectionWatchdog" }
+clock.time = 11000L
+connectionBridge.connectionWatchdog([attempt: 1L])
+assert connectionState.mqttPhase == "connection timed out"
+connectionBridge.mqttClientStatus("Status: Connection succeeded")
+assert connectionState.mqttPhase == "connection timed out"
+connectionBridge.connectBroker()
+transport.connected = true
+connectionBridge.connectionWatchdog([attempt: 1L])
+assert connectionState.mqttPhase == "connecting"
+connectionBridge.connectionWatchdog([attempt: 2L])
+assert connectionState.mqttPhase == "connected"
+println "PetHubLocal connection watchdog tests passed"

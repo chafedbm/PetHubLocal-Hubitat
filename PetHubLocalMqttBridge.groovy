@@ -10,10 +10,13 @@ metadata {
         command "publishFlapCommand", [[name: "mac", type: "STRING"], [name: "action", type: "STRING"],
                                       [name: "slot", type: "STRING"], [name: "value", type: "STRING"]]
         attribute "mqttStatus", "string"
+        attribute "connectionDeadline", "number"
     }
 }
 
-String deviceVer() { "2.1.1" }
+String deviceVer() { "2.1.2" }
+
+private Integer connectionTimeoutSeconds() { 10 }
 
 def initialize() { connectBroker() }
 def installed() { }
@@ -34,15 +37,42 @@ def connectBroker() {
             reportStatus("invalid broker URL")
             return
         }
+        Long attempt = ((state.connectionAttempt ?: 0) as Long) + 1L
+        state.connectionAttempt = attempt
+        Long deadline = now() + connectionTimeoutSeconds() * 1000L
+        state.connectionDeadline = deadline
+        sendEvent(name: "connectionDeadline", value: deadline)
         reportStatus("connecting")
-        interfaces.mqtt.connect(config.url, "Hubitat-PHL-" + device.id, config.user, config.password)
-        runIn(2, "subscribeTopics", [overwrite: true])
+        runIn(connectionTimeoutSeconds(), "connectionWatchdog", [overwrite: true, data: [attempt: attempt]])
         runEvery1Minute("checkConnection")
+        interfaces.mqtt.connect(config.url, "Hubitat-PHL-" + device.id, config.user, config.password)
+        if (state.mqttPhase == "connecting" && now() >= deadline) {
+            expireConnectionAttempt(attempt)
+            return
+        }
+        runIn(2, "subscribeTopics", [overwrite: true])
     } catch (Exception e) {
-        reportStatus(mqttFailureStatus(e.message))
+        if (state.mqttPhase == "connecting" && now() >= ((state.connectionDeadline ?: 0) as Long)) {
+            expireConnectionAttempt(state.connectionAttempt as Long)
+        } else {
+            reportStatus(mqttFailureStatus(e.message))
+        }
         log.warn "PetHubLocal MQTT connection failed (" + e.class.simpleName + ")"
         runEvery1Minute("checkConnection")
     }
+}
+
+def connectionWatchdog(Map data) {
+    if ((data?.attempt as Long) != (state.connectionAttempt as Long) || state.mqttPhase != "connecting") return
+    if (interfaces.mqtt.isConnected()) subscribeTopics()
+    else expireConnectionAttempt(data.attempt as Long)
+}
+
+private void expireConnectionAttempt(Long attempt) {
+    if (attempt != (state.connectionAttempt as Long) || state.mqttPhase != "connecting") return
+    state.subscribed = false
+    reportStatus("connection timed out")
+    try { interfaces.mqtt.disconnect() } catch (Exception ignored) { }
 }
 
 private boolean validBrokerUrl(String value) {
@@ -57,6 +87,7 @@ private boolean validBrokerUrl(String value) {
 
 def subscribeTopics() {
     if (!interfaces.mqtt.isConnected()) return
+    if (state.mqttPhase != "connecting" && state.mqttPhase != "connected") return
     try {
         Map config = parent.brokerConfig() as Map
         config.topics.each { interfaces.mqtt.subscribe(it.toString()) }
@@ -70,16 +101,26 @@ def subscribeTopics() {
 }
 
 def checkConnection() {
+    if (state.mqttPhase == "connecting") {
+        if (now() < ((state.connectionDeadline ?: 0) as Long)) return
+        connectionWatchdog([attempt: state.connectionAttempt])
+        return
+    }
     if (!interfaces.mqtt.isConnected()) connectBroker()
     else if (!state.subscribed) subscribeTopics()
 }
 
 def mqttClientStatus(String status) {
     if (status?.startsWith("Error")) {
+        if (state.mqttPhase == "connection timed out") return
         state.subscribed = false
         reportStatus(mqttFailureStatus(status))
         runIn(10, "checkConnection", [overwrite: true])
     } else if (status?.startsWith("Status: Connection succeeded")) {
+        if (state.mqttPhase == "connection timed out") {
+            try { interfaces.mqtt.disconnect() } catch (Exception ignored) { }
+            return
+        }
         runIn(2, "subscribeTopics", [overwrite: true])
     }
 }
@@ -143,6 +184,7 @@ def disconnectBroker() {
 }
 
 private void reportStatus(String value) {
+    state.mqttPhase = value
     sendEvent(name: "mqttStatus", value: value)
     try { parent.bridgeStatus(value) } catch (Exception ignored) { }
 }

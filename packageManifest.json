@@ -6,7 +6,7 @@
   "dateReleased": "2026-12-29",
   "licenseFile": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/LICENSE",
   "documentationLink": "https://github.com/chafedbm/PetHubLocal-Hubitat#readme",
-  "releaseNotes": "Migration to individual app and driver version tracking. This migration may reinstall all components once.",
+  "releaseNotes": "Add a 10-second connection watchdog and timeout status.",
   "apps": [
     {
       "id": "4df94346-c4bf-41a7-b9ef-3cb61bcacbec",
@@ -15,7 +15,7 @@
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalManager.groovy",
       "required": true,
       "oauth": false,
-      "version": "2.1.3"
+      "version": "2.1.4"
     }
   ],
   "drivers": [
@@ -25,7 +25,7 @@
       "namespace": "local.pethublocal",
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalMqttBridge.groovy",
       "required": true,
-      "version": "2.1.1"
+      "version": "2.1.2"
     },
     {
       "id": "5541b976-e2d2-491f-8779-aff134605955",

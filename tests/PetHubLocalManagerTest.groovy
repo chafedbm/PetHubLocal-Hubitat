@@ -46,6 +46,9 @@ assert scheduled == [[2, "testMqttConnection", [overwrite: true]]]
 manager.testMqttConnection()
 assert manager.mqttStatusDisplay("connected").contains("#16803c")
 assert manager.mqttStatusDisplay("connection failed").contains("#dc3545")
+assert manager.effectiveMqttStatus("connecting", 120000L) == "connection timed out"
+assert manager.effectiveMqttStatus("connecting", 130000L) == "connecting"
+assert manager.effectiveMqttStatus("connected", 120000L) == "connected"
 def send = { String topic, Map data -> manager.receiveMqtt(topic, JsonOutput.toJson(data)) }
 def hub = "0011223344556677"
 send("PetHubLocal/config/devices/" + hub + "/3001/config",

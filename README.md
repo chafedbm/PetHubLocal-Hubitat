@@ -16,6 +16,8 @@ After the initial installation, use **Save & test connection** in the manager to
 
 The app shows connection status in color. An invalid broker URL is rejected before connecting. If a valid address cannot be reached, check the address, port and network. Authentication rejection is shown when Hubitat reports it; some brokers return only a generic connection failure.
 
+Connection attempts have a 10-second watchdog. If Hubitat has not reported a connection by then, the manager displays a timeout and the bridge attempts to disconnect. Hubitat may still be finishing its underlying network call. The bridge retries periodically.
+
 ## Install with Hubitat Package Manager
 
 1. Install Hubitat Package Manager (HPM) if it is not already installed.

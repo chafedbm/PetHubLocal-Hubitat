@@ -5,7 +5,7 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer())
 
-String appVer() { "2.1.3" }
+String appVer() { "2.1.4" }
 
 preferences {
     page(name: "mainPage")
@@ -14,6 +14,10 @@ preferences {
 def mainPage() {
     Map pageOptions = [name: "mainPage", title: "PetHubLocal Manager", install: true, uninstall: true]
     if (state.testStarted && now() - (state.testStarted as Long) < 30000) pageOptions.refreshInterval = 5
+    def bridge = getChildDevice(bridgeDni())
+    String rawStatus = bridge?.currentValue("mqttStatus") ?: "not connected"
+    def deadline = bridge?.currentValue("connectionDeadline")
+    if (rawStatus == "connecting" && deadline && now() < (deadline as Long) + 20000L) pageOptions.refreshInterval = 5
     dynamicPage(pageOptions) {
         section("MQTT broker") {
             input "broker", "text", title: "Broker URL (for example tcp://192.168.1.10:1883)", required: true
@@ -28,10 +32,15 @@ def mainPage() {
         }
         section("Discovery") {
             paragraph "The app creates a device for each registered pet on each cat flap. No manual device creation is needed."
-            String status = getChildDevice(bridgeDni())?.currentValue("mqttStatus") ?: "not connected"
+            String status = effectiveMqttStatus(rawStatus, deadline)
             paragraph mqttStatusDisplay(status)
         }
     }
+}
+
+private String effectiveMqttStatus(String status, Object deadline) {
+    if (status == "connecting" && deadline && now() >= (deadline as Long)) return "connection timed out"
+    return status
 }
 
 def appButtonHandler(String buttonName) {
@@ -49,11 +58,13 @@ def testMqttConnection() {
 private String mqttStatusDisplay(String status) {
     Map colors = ["connected": "#16803c", "connecting": "#ad7000",
         "authentication rejected": "#dc3545", "connection failed": "#dc3545", "invalid broker URL": "#dc3545",
+        "connection timed out": "#dc3545",
         "subscription failed": "#dc3545", "disconnected": "#dc3545"]
     String color = colors[status] ?: "#777777"
     String label = colors.containsKey(status) || status in ["not connected", "configuration required"] ? status : "unknown"
     String hint = status == "authentication rejected" ? " Check the broker username, password and account permissions." :
         status == "connection failed" ? " Check the broker address, port and network connection." :
+        status == "connection timed out" ? " No connection within 10 seconds. Check the broker address, port and network." :
         status == "invalid broker URL" ? " Enter tcp://host:port, for example tcp://192.168.1.100:1883." : ""
     return "MQTT status: <span style='color:${color};font-weight:bold'>${label}</span>${hint}"
 }

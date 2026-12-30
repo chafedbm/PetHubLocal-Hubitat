@@ -46,7 +46,7 @@ def binding = new Binding([
     section: { String title, Closure body -> body.call() },
     input: { Object... args -> rendered.inputs << args.toList() },
     paragraph: { String value -> rendered.paragraphs << value },
-    broker: "tcp://blueiris:1883", mqttUser: "test", mqttPassword: "test",
+    hubUrl: "http://pethub.local", broker: "tcp://blueiris:1883", mqttUser: "test", mqttPassword: "test",
     log: [warn: { String message -> warnings << message }],
     getChildDevice: { String id -> children[id] },
     getChildDevices: { -> children.values().toList() },
@@ -119,7 +119,7 @@ def send = { String topic, Map data -> manager.receiveMqtt(topic, JsonOutput.toJ
 def hub = "0011223344556677"
 def door1 = "PetHubLocal/config/devices/" + hub + "/3001/config"
 def door2 = "PetHubLocal/config/devices/" + hub + "/3002/config"
-def config1 = [device_type: 6, mac: "AA:BB:CC:DD:EE:FF:00:11", name: "Catio", lock_state: 6,
+def config1 = [device_type: 6, mac: "AA:BB:CC:DD:EE:FF:00:11", name: "Catio", lock_state: 6, device_config: [custom_modes: 22],
     tag_slots: [[pet_id: 123, confirmed: true, lock_state: 3], [pet_id: 456, confirmed: true, lock_state: 2]]]
 def config2 = [device_type: 6, mac: "AA:BB:CC:DD:EE:FF:00:22", name: "Back Door", lock_state: 6,
     tag_slots: [[pet_id: 123, confirmed: true, lock_state: 2]]]
@@ -169,8 +169,30 @@ flap.values.syncStatus = "state reported"
 manager.requestFlapCommand(flap.deviceNetworkId, "start", "2", "22:30")
 assert bridge.commands.last() == ["AABBCCDDEEFF0011", "start", "2", "22:30:00"]
 assert warnings.isEmpty()
+assert flap.values.customModes == "22"
+assert flap.values.nonSelectiveExit == "on"
+assert flap.values.extendedRange == "on"
+def posts = []
+binding.setVariable("httpGet", { Map options, Closure callback ->
+    callback([data: [devices: [[device_id: 3001, type: "Cat Flap", name: "Catio",
+        mac: "AA:BB:CC:DD:EE:FF:00:11", config: [custom_modes: 22]]]]])
+})
+binding.setVariable("httpPost", { Map options, Closure callback ->
+    posts << options
+    callback([data: [success: true]])
+})
+flap.values.syncStatus = "state reported"
+manager.requestFlapCustomMode(flap.deviceNetworkId, "nonSelectiveExit", "off")
+assert posts.size() == 1 : warnings
+assert posts[0].body.config.custom_modes == 18
+assert posts[0].body.keySet() == ["device_id", "name", "type", "config"] as Set
+assert flap.pending.attribute == "customModes"
+config1.device_config.custom_modes = 18
+send(door1, config1)
+assert flap.values.nonSelectiveExit == "off"
+assert flap.values.syncStatus == "state reported"
 
-// Upgrade: reuse one legacy device and flag duplicates without deleting them.
+ // Upgrade: reuse one legacy device and flag duplicates without deleting them.
 children.clear()
 stateMap.clear()
 manager.initialize()

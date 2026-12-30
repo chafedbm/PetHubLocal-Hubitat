@@ -5,7 +5,7 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer(), installOnOpen: true)
 
-String appVer() { "3.1.4" }
+String appVer() { "3.2.0" }
 
 preferences {
     page(name: "mainPage")
@@ -39,6 +39,8 @@ def mainPage() {
                 input "mqttUser", "text", title: "Username", required: true
                 input "mqttPassword", "password", title: "Password", required: true
                 input "topicBase", "text", title: "PetHubLocal base topic", defaultValue: "PetHubLocal", required: true
+                input "hubUrl", "text", title: "PetHubLocal URL for flap settings",
+                    defaultValue: "http://pethub.local", required: false
                 input "testMqtt", "button", title: "Save & test connection"
             }
             section("Discovery") {
@@ -177,6 +179,11 @@ def receiveMqtt(String topic, String payload) {
             Map flapUpdate = [flapMode: flapMode(data.lock_state),
                 hubStatus: state.hubs?.get(hub) == true ? "online" : "unknown",
                 petAccess: doorPetAccessJson(slots)]
+            def modes = data.device_config?.custom_modes
+            if (modes == null) modes = data.custom_modes
+            if (modes instanceof Number && modes >= 0) {
+                flapUpdate.putAll(customModeState(modes as Integer))
+            }
             (data.device_config?.curfews ?: []).take(4).eachWithIndex { curfew, index ->
                 String key = "curfew" + (index + 1)
                 flapUpdate[key + "Enabled"] = curfew.enabled == true ? "on" : "off"
@@ -218,6 +225,56 @@ private def ensureDoor(String hub, String door, String name) {
         child.updateDataValue("autoLabel", name)
     }
     return child
+}
+
+private Map customModeBits() {
+    return [doubleTag: 1, extendedRange: 2, nonSelectiveExit: 4, metalMode: 8, fastLocking: 16]
+}
+
+private Map customModeState(Integer bits) {
+    Map result = [customModes: bits.toString()]
+    customModeBits().each { key, bit -> result[key] = (bits & bit) ? "on" : "off" }
+    return result
+}
+
+def requestFlapCustomMode(String dni, String mode, String enabled) {
+    List parts = dni?.tokenize("-") ?: []
+    if (parts.size() != 4 || parts[0] != "PHLD" || parts[1] != app.id.toString() ||
+        !hexId(parts[2]) || !numericId(parts[3]) || !(enabled in ["on", "off"])) return
+    Integer bit = customModeBits()[mode] as Integer
+    def child = getChildDevice(dni)
+    Map door = state.doors?.get(doorKey(parts[2], parts[3])) as Map
+    if (!bit || !child || !door || child.currentValue("syncStatus") == "awaiting flap") return
+    String base = (hubUrl ?: "http://pethub.local").toString().replaceAll('/+$', '')
+    try {
+        URI uri = new URI(base)
+        if (uri.scheme != "http" || !uri.host || uri.userInfo || uri.query || uri.fragment || uri.path) {
+            throw new IllegalArgumentException("Invalid hub URL")
+        }
+        Map current
+        httpGet([uri: base + "/devices", contentType: "application/json", timeout: 15]) { response ->
+            def matches = (response.data?.devices ?: []).findAll {
+                it.device_id?.toString() == parts[3] && it.type == "Cat Flap" &&
+                it.mac?.toString()?.replaceAll(":", "")?.toUpperCase() == door.mac
+            }
+            if (matches.size() != 1) throw new IllegalStateException("Flap not found on configured hub")
+            current = matches[0] as Map
+        }
+        if (!(current?.config?.custom_modes instanceof Number)) throw new IllegalStateException("Missing custom modes")
+        Integer oldBits = current.config.custom_modes as Integer
+        Integer newBits = enabled == "on" ? (oldBits | bit) : (oldBits & ~bit)
+        if (newBits == oldBits) return
+        child.markPending(JsonOutput.toJson([attribute: "customModes", value: newBits.toString()]))
+        httpPost([uri: base + "/device/edit", contentType: "application/json",
+                  requestContentType: "application/json", timeout: 15,
+                  body: [device_id: current.device_id, name: current.name, type: 6,
+                         config: [custom_modes: newBits]]]) { response ->
+            if (response.data?.error) throw new IllegalStateException("Hub rejected custom modes")
+        }
+    } catch (Exception e) {
+        child.failPending()
+        log.warn "PetHubLocal custom mode change failed (" + e.class.simpleName + ")"
+    }
 }
 
 private boolean validTime(String value) {

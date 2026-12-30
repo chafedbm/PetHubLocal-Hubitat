@@ -6,7 +6,7 @@
   "dateReleased": "2026-12-30",
   "licenseFile": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/LICENSE",
   "documentationLink": "https://github.com/chafedbm/PetHubLocal-Hubitat#readme",
-  "releaseNotes": "Manager 3.2.0 and Cat Flap 2.1.0 add custom mode controls.",
+  "releaseNotes": "Remove the HTTP custom-mode control path pending verification of the MQTT command.",
   "apps": [
     {
       "id": "4df94346-c4bf-41a7-b9ef-3cb61bcacbec",
@@ -15,7 +15,7 @@
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalManager.groovy",
       "required": true,
       "oauth": false,
-      "version": "3.2.0"
+      "version": "3.2.1"
     }
   ],
   "drivers": [
@@ -41,7 +41,7 @@
       "namespace": "local.pethublocal",
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalCatFlap.groovy",
       "required": true,
-      "version": "2.1.0"
+      "version": "2.1.1"
     }
   ]
 }

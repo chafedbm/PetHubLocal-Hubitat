@@ -11,17 +11,9 @@ metadata {
                                    [name: "time HH:mm", type: "STRING"]]
         command "setCurfewEnd", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
                                  [name: "time HH:mm", type: "STRING"]]
-        command "setCustomMode", [[name: "mode", type: "ENUM", constraints: ["doubleTag", "extendedRange", "nonSelectiveExit", "metalMode", "fastLocking"]],
-                                  [name: "enabled", type: "ENUM", constraints: ["on", "off"]]]
         command "applyPetState", [[name: "stateJson", type: "STRING"]]
         command "markPending", [[name: "stateJson", type: "STRING"]]
         command "failPending"
-        attribute "customModes", "string"
-        attribute "doubleTag", "enum", ["on", "off"]
-        attribute "extendedRange", "enum", ["on", "off"]
-        attribute "nonSelectiveExit", "enum", ["on", "off"]
-        attribute "metalMode", "enum", ["on", "off"]
-        attribute "fastLocking", "enum", ["on", "off"]
         attribute "flapMode", "enum", ["unlocked", "keep in", "keep out", "locked", "unknown"]
         attribute "mqttStatus", "string"
         attribute "hubStatus", "string"
@@ -43,11 +35,7 @@ metadata {
     }
 }
 
-String deviceVer() { "2.1.0" }
-
-def setCustomMode(String mode, String enabled) {
-    parent.requestFlapCustomMode(device.deviceNetworkId, mode, enabled)
-}
+String deviceVer() { "2.1.1" }
 
 def setFlapMode(String mode) { parent.requestFlapCommand(device.deviceNetworkId, "mode", "1", mode) }
 def setPetAccess(String petId, String mode) { parent.requestDoorPetAccess(device.deviceNetworkId, petId, mode) }
@@ -72,7 +60,7 @@ def markPending(String json) {
 def applyPetState(String json) {
     Map update = new JsonSlurper().parseText(json) as Map
     update.each { key, value ->
-        if (value != null && (key in ["flapMode", "mqttStatus", "hubStatus", "syncStatus", "petAccess", "registeredPets", "customModes", "doubleTag", "extendedRange", "nonSelectiveExit", "metalMode", "fastLocking"] ||
+        if (value != null && (key in ["flapMode", "mqttStatus", "hubStatus", "syncStatus", "petAccess", "registeredPets"] ||
             key.toString() ==~ /curfew[1-4](Enabled|Start|End)/)) {
             sendEvent(name: key.toString(), value: value.toString())
         }

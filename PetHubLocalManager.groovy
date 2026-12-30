@@ -5,34 +5,43 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer())
 
-String appVer() { "2.1.5" }
+String appVer() { "2.1.6" }
 
 preferences {
     page(name: "mainPage")
 }
 
 def mainPage() {
+    boolean testing = state.showTestStatus == true && state.testStarted && now() - (state.testStarted as Long) < 120000L
     Map pageOptions = [name: "mainPage", title: "PetHubLocal Manager", install: true, uninstall: true]
+    if (testing && now() - (state.testStarted as Long) < 20000L) pageOptions.refreshInterval = 3
     def bridge = getChildDevice(bridgeDni())
     String rawStatus = bridge?.currentValue("mqttStatus") ?: "not connected"
     def deadline = bridge?.currentValue("connectionDeadline")
     dynamicPage(pageOptions) {
-        section("MQTT broker") {
-            input "broker", "text", title: "Broker URL (for example tcp://192.168.1.10:1883)", required: true
-            input "mqttUser", "text", title: "Username", required: true
-            input "mqttPassword", "password", title: "Password", required: true
-            input "topicBase", "text", title: "PetHubLocal base topic", defaultValue: "PetHubLocal", required: true
-            if (getChildDevice(bridgeDni())) {
-                input "testMqtt", "button", title: "Save & test connection"
-                input "refreshMqttStatus", "button", title: "Refresh status"
-            } else {
-                paragraph "Select Done to install the app, then reopen it to test the connection."
+        if (testing) {
+            section("MQTT connection test") {
+                boolean pending = state.testPending && now() - (state.testStarted as Long) < 15000L
+                String status = pending ? "connecting" : state.testPending ? "connection timed out" : effectiveMqttStatus(rawStatus, deadline)
+                paragraph mqttStatusDisplay(status)
+                input "editMqttSettings", "button", title: "Edit broker settings"
             }
-        }
-        section("Discovery") {
-            paragraph "The app creates a device for each registered pet on each cat flap. No manual device creation is needed."
-            String status = effectiveMqttStatus(rawStatus, deadline)
-            paragraph mqttStatusDisplay(status)
+        } else {
+            section("MQTT broker") {
+                input "broker", "text", title: "Broker URL (for example tcp://192.168.1.10:1883)", required: true
+                input "mqttUser", "text", title: "Username", required: true
+                input "mqttPassword", "password", title: "Password", required: true
+                input "topicBase", "text", title: "PetHubLocal base topic", defaultValue: "PetHubLocal", required: true
+                if (bridge) {
+                    input "testMqtt", "button", title: "Save & test connection"
+                } else {
+                    paragraph "Select Done to install the app, then reopen it to test the connection."
+                }
+            }
+            section("Discovery") {
+                paragraph "The app creates a device for each registered pet on each cat flap. No manual device creation is needed."
+                paragraph mqttStatusDisplay(effectiveMqttStatus(rawStatus, deadline))
+            }
         }
     }
 }
@@ -44,12 +53,18 @@ private String effectiveMqttStatus(String status, Object deadline) {
 
 def appButtonHandler(String buttonName) {
     if (buttonName == "testMqtt") {
+        state.showTestStatus = true
+        state.testStarted = now()
+        state.testPending = true
         // Hubitat saves submitted inputs after the button handler returns.
         runIn(2, "testMqttConnection", [overwrite: true])
+    } else if (buttonName == "editMqttSettings") {
+        state.remove("showTestStatus")
     }
 }
 
 def testMqttConnection() {
+    state.testPending = false
     getChildDevice(bridgeDni())?.connectBroker()
 }
 
@@ -68,7 +83,10 @@ private String mqttStatusDisplay(String status) {
 }
 
 def installed() { initialize() }
-def updated() { initialize() }
+def updated() {
+    state.remove("showTestStatus")
+    initialize()
+}
 def uninstalled() {
     try { getChildDevice(bridgeDni())?.disconnectBroker() } catch (Exception ignored) { }
 }

@@ -23,10 +23,15 @@ def children = [:]
 def warnings = []
 def stateMap = [:]
 def scheduled = []
+def rendered = [inputs: [], paragraphs: []]
 def binding = new Binding([
     definition: { Map ignored -> }, preferences: { Closure ignored -> },
     app: [id: 42], state: stateMap, topicBase: "PetHubLocal",
     now: { -> 123456L }, runIn: { int delay, String method, Map options -> scheduled << [delay, method, options] },
+    dynamicPage: { Map options, Closure body -> rendered.options = options; body.call() },
+    section: { String title, Closure body -> body.call() },
+    input: { Object... args -> rendered.inputs << args.toList() },
+    paragraph: { String value -> rendered.paragraphs << value },
     broker: "tcp://blueiris:1883", mqttUser: "test", mqttPassword: "test",
     log: [warn: { String message -> warnings << message }],
     getChildDevice: { String id -> children[id] },
@@ -42,9 +47,16 @@ manager.run()
 manager.initialize()
 manager.appButtonHandler("testMqtt")
 assert scheduled == [[2, "testMqttConnection", [overwrite: true]]]
-manager.appButtonHandler("refreshMqttStatus")
+manager.mainPage()
+assert rendered.options.refreshInterval == 3
+assert rendered.inputs.toString().contains("editMqttSettings")
+assert !rendered.inputs.toString().contains("Broker URL")
+rendered.inputs.clear()
+manager.appButtonHandler("editMqttSettings")
+manager.mainPage()
+assert !rendered.options.containsKey("refreshInterval")
+assert rendered.inputs.toString().contains("Broker URL")
 assert scheduled.size() == 1
-assert !new File("PetHubLocalManager.groovy").text.contains("refreshInterval")
 manager.testMqttConnection()
 assert manager.mqttStatusDisplay("connected").contains("#16803c")
 assert manager.mqttStatusDisplay("connection failed").contains("#dc3545")

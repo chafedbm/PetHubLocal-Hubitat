@@ -20,7 +20,7 @@ metadata {
     }
 }
 
-String deviceVer() { "3.0.0" }
+String deviceVer() { "3.0.1" }
 
 private Integer connectionTimeoutSeconds() { 5 }
 
@@ -252,10 +252,10 @@ def receiveMqtt(String topic, String payload) {
             Map doors = (state.doors ?: [:]) as Map
             Map oldSlots = (doors[doorKey(hub, door)]?.slots ?: [:]) as Map
             doors[doorKey(hub, door)] = [mac: mac, name: data.name?.toString() ?: ("Flap " + door),
-                mode: flapMode(data.lock_state), slots: slots]
+                mode: flapMode(data.device_config?.lock_state ?: data.lock_state), slots: slots]
             state.doors = doors
             def flap = ensureDoor(hub, door, doors[doorKey(hub, door)].name)
-            Map flapUpdate = [flapMode: flapMode(data.lock_state),
+            Map flapUpdate = [flapMode: flapMode(data.device_config?.lock_state ?: data.lock_state),
                 hubStatus: state.hubs?.get(hub) == true ? "online" : "unknown",
                 petAccess: doorPetAccessJson(slots)]
             (data.device_config?.curfews ?: []).take(4).eachWithIndex { curfew, index ->

@@ -2,11 +2,11 @@
   "packageName": "PetHubLocal for Hubitat",
   "minimumHEVersion": "2.3.0",
   "author": "PetHubLocal contributors",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "dateReleased": "2026-12-30",
   "licenseFile": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/LICENSE",
   "documentationLink": "https://github.com/chafedbm/PetHubLocal-Hubitat#readme",
-  "releaseNotes": "Group pet and flap devices under the MQTT Bridge. Remove the previous app and reinstall to recreate the device hierarchy.",
+  "releaseNotes": "Read the flap lock state from the NanoC6 device_config object.",
   "apps": [
     {
       "id": "4df94346-c4bf-41a7-b9ef-3cb61bcacbec",
@@ -25,7 +25,7 @@
       "namespace": "local.pethublocal",
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalMqttBridge.groovy",
       "required": true,
-      "version": "3.0.0"
+      "version": "3.0.1"
     },
     {
       "id": "5541b976-e2d2-491f-8779-aff134605955",

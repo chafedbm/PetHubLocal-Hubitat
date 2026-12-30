@@ -132,7 +132,7 @@ def send = { String topic, Map data -> manager.receiveMqtt(topic, JsonOutput.toJ
 def hub = "0011223344556677"
 def door1 = "PetHubLocal/config/devices/" + hub + "/3001/config"
 def door2 = "PetHubLocal/config/devices/" + hub + "/3002/config"
-def config1 = [device_type: 6, mac: "AA:BB:CC:DD:EE:FF:00:11", name: "Catio", lock_state: 6,
+def config1 = [device_type: 6, mac: "AA:BB:CC:DD:EE:FF:00:11", name: "Catio", device_config: [lock_state: 6],
     tag_slots: [[pet_id: 123, confirmed: true, lock_state: 3], [pet_id: 456, confirmed: true, lock_state: 2]]]
 def config2 = [device_type: 6, mac: "AA:BB:CC:DD:EE:FF:00:22", name: "Back Door", lock_state: 6,
     tag_slots: [[pet_id: 123, confirmed: true, lock_state: 2]]]
@@ -144,6 +144,7 @@ assert children.size() == 5 // bridge, two doors, two cats
 def flap = children["PHLD-42-" + hub + "-3001"]
 def flap2 = children["PHLD-42-" + hub + "-3002"]
 def mia = children["PHLP-42-123"]
+assert flap.values.flapMode == "unlocked"
 assert mia.label == "Mia"
 assert mia.values.accessMode == "mixed"
 assert new JsonSlurper().parseText(flap2.values.registeredPets)[0].name == "Mia"

@@ -1,6 +1,6 @@
 # PetHubLocal for Hubitat
 
-Connect Hubitat to a PetHubLocal custom Sure Petcare hub using an MQTT broker. One app creates the bridge, one device per cat, and one device per cat flap automatically.
+Connect Hubitat to a PetHubLocal custom Sure Petcare hub using an MQTT broker. One app creates the MQTT Bridge. The bridge creates one child device per cat and per cat flap automatically. Collapse the bridge in Hubitat’s Devices list to hide its children.
 
 PetHubLocal custom hub firmware is Peter's project. This repository provides the Hubitat integration.
 
@@ -61,6 +61,10 @@ HPM checks the package manifest for a newer version according to its update sett
 For maintainers, increment the embedded version of each changed Groovy file and its matching `version` in that component's manifest entry. Update `dateReleased` and `releaseNotes`, then push to `main`. Keep component IDs and URLs stable. A code change alone does not announce an HPM update.
 
 The top-level manifest version is held at `2.1.4` as a migration marker for installations made before component versioning. The migration can reinstall all four files once. Leave that marker unchanged for routine releases so HPM compares component versions. HPM can then select only the changed components.
+
+## Upgrading to grouped devices
+
+Version 4 changes device ownership. Remove the previous PetHubLocal Manager app and its devices, then install the updated app and drivers and add the app again. The NanoC6 retains its pet names and door permissions. Recreated Hubitat devices have new IDs.
 
 ## Manual installation
 

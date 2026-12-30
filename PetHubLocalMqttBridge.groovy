@@ -1,4 +1,5 @@
 import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
 
 metadata {
     definition(name: "PetHubLocal MQTT Bridge", namespace: "local.pethublocal", author: "OpenAI", version: deviceVer()) {
@@ -10,13 +11,16 @@ metadata {
                                       [name: "enabled", type: "STRING"]]
         command "publishFlapCommand", [[name: "mac", type: "STRING"], [name: "action", type: "STRING"],
                                       [name: "slot", type: "STRING"], [name: "value", type: "STRING"]]
+        command "requestIndoorOnly", [[name: "device network ID", type: "STRING"], [name: "enabled", type: "BOOL"]]
+        command "requestDoorPetAccess", [[name: "device network ID", type: "STRING"], [name: "pet ID", type: "STRING"], [name: "mode", type: "STRING"]]
+        command "requestFlapCommand", [[name: "device network ID", type: "STRING"], [name: "action", type: "STRING"], [name: "slot", type: "STRING"], [name: "value", type: "STRING"]]
         attribute "mqttStatus", "string"
         attribute "connectionDeadline", "number"
         attribute "connectionTestResult", "string"
     }
 }
 
-String deviceVer() { "2.1.4" }
+String deviceVer() { "3.0.0" }
 
 private Integer connectionTimeoutSeconds() { 5 }
 
@@ -148,7 +152,7 @@ private String mqttFailureStatus(String detail) {
 def parse(String message) {
     try {
         Map parsed = interfaces.mqtt.parseMessage(message)
-        parent.receiveMqtt(parsed.topic.toString(), parsed.payload.toString())
+        receiveMqtt(parsed.topic.toString(), parsed.payload.toString())
     } catch (Exception e) {
         log.warn "PetHubLocal MQTT message failed (" + e.class.simpleName + ")"
     }
@@ -202,5 +206,303 @@ private void reportStatus(String value) {
         sendEvent(name: "connectionTestResult", value: JsonOutput.toJson([id: state.activeTestId, status: value]))
         state.activeTestId = null
     }
-    try { parent.bridgeStatus(value) } catch (Exception ignored) { }
+    try { bridgeStatus(value) } catch (Exception ignored) { }
+}
+
+private String integrationId() { device.deviceNetworkId.tokenize("-")[1] }
+private String bridgeDni() { device.deviceNetworkId }
+private String baseTopic() { parent.brokerConfig().base.toString() }
+private String doorKey(String hub, String door) { hub + "-" + door }
+private String petDni(String pet) { "PHLP-" + integrationId() + "-" + pet }
+private boolean hexId(Object value) { value != null && value.toString() ==~ /[0-9A-F]{16}/ }
+private boolean numericId(Object value) { value != null && value.toString() ==~ /[0-9]+/ }
+
+
+def receiveMqtt(String topic, String payload) {
+    String prefix = baseTopic() + "/"
+    if (!topic?.startsWith(prefix)) return
+    List parts = topic.substring(prefix.length()).tokenize("/")
+    try {
+        if (parts.size() == 4 && parts[0] == "ha" && parts[1] == "hub" && parts[3] == "LWT" && hexId(parts[2])) {
+            Map hubs = (state.hubs ?: [:]) as Map
+            hubs[parts[2]] = payload == "online"
+            state.hubs = hubs
+            getChildDevices().findAll { it.deviceNetworkId.startsWith("PHLD-" + integrationId() + "-" + parts[2] + "-") }.each {
+                updatePet(it, [hubStatus: payload == "online" ? "online" : "offline"])
+            }
+            refreshAllPets()
+            return
+        }
+        Map data = new JsonSlurper().parseText(payload) as Map
+        if (parts.size() == 4 && parts[0] == "config" && parts[1] == "pets" && parts[3] == "config" && numericId(parts[2])) {
+            Map names = (state.petNames ?: [:]) as Map
+            names[parts[2]] = data.name?.toString() ?: ("Pet " + parts[2])
+            state.petNames = names
+            ensurePet(parts[2])
+            refreshLabels()
+        } else if (parts.size() == 5 && parts[0] == "config" && parts[1] == "devices" &&
+                   parts[4] == "config" && hexId(parts[2]) && numericId(parts[3]) && data.device_type == 6) {
+            String hub = parts[2], door = parts[3]
+            String mac = data.mac?.toString()?.replaceAll(":", "")?.toUpperCase()
+            if (!hexId(mac)) return
+            Map slots = [:]
+            (data.tag_slots ?: []).findAll { it.confirmed == true && numericId(it.pet_id) }.each {
+                slots[it.pet_id.toString()] = it.lock_state == 3 ? "indoor only" : it.lock_state == 2 ? "normal" : "unknown"
+            }
+            Map doors = (state.doors ?: [:]) as Map
+            Map oldSlots = (doors[doorKey(hub, door)]?.slots ?: [:]) as Map
+            doors[doorKey(hub, door)] = [mac: mac, name: data.name?.toString() ?: ("Flap " + door),
+                mode: flapMode(data.lock_state), slots: slots]
+            state.doors = doors
+            def flap = ensureDoor(hub, door, doors[doorKey(hub, door)].name)
+            Map flapUpdate = [flapMode: flapMode(data.lock_state),
+                hubStatus: state.hubs?.get(hub) == true ? "online" : "unknown",
+                petAccess: doorPetAccessJson(slots)]
+            (data.device_config?.curfews ?: []).take(4).eachWithIndex { curfew, index ->
+                String key = "curfew" + (index + 1)
+                flapUpdate[key + "Enabled"] = curfew.enabled == true ? "on" : "off"
+                flapUpdate[key + "Start"] = String.format("%02d:%02d:00", curfew.start_hour ?: 0, curfew.start_minute ?: 0)
+                flapUpdate[key + "End"] = String.format("%02d:%02d:00", curfew.end_hour ?: 0, curfew.end_minute ?: 0)
+            }
+            updatePet(flap, flapUpdate)
+            (slots.keySet() + oldSlots.keySet()).each { pet ->
+                ensurePet(pet.toString())
+                refreshPetAccess(pet.toString())
+            }
+            refreshLabels()
+        } else if (parts.size() == 7 && parts[0] == "config" && parts[1] == "pets" &&
+                   parts[3] == "hubs" && parts[5] == "devices" && numericId(parts[2]) &&
+                   hexId(parts[4]) && numericId(parts[6])) {
+            recordLocation(parts[2], parts[4], parts[6], data)
+        }
+    } catch (Exception e) {
+        log.warn "PetHubLocal message processing failed (" + e.class.simpleName + ")"
+    }
+}
+
+private String flapMode(Object value) {
+    return [3: "keep in", 4: "locked", 5: "keep out", 6: "unlocked"][value] ?: "unknown"
+}
+
+private String doorDni(String hub, String door) { "PHLD-" + integrationId() + "-" + hub + "-" + door }
+
+private def ensureDoor(String hub, String door, String name) {
+    String dni = doorDni(hub, door)
+    def child = getChildDevice(dni)
+    if (!child) {
+        child = addChildDevice("local.pethublocal", "PetHubLocal Cat Flap", dni, [label: name, isComponent: true])
+        child.updateDataValue("autoLabel", name)
+        updatePet(child, [mqttStatus: device?.currentValue("mqttStatus") ?: "unknown"])
+    } else {
+        String old = child.getDataValue("autoLabel")
+        if (old && child.label == old && name != old) child.setLabel(name)
+        child.updateDataValue("autoLabel", name)
+    }
+    return child
+}
+
+private boolean validTime(String value) {
+    value != null && value ==~ /(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?/
+}
+
+def requestFlapCommand(String dni, String action, String slot, String value) {
+    List parts = dni?.tokenize("-") ?: []
+    if (parts.size() != 4 || parts[0] != "PHLD" || parts[1] != integrationId().toString() ||
+        !hexId(parts[2]) || !numericId(parts[3])) return
+    def child = getChildDevice(dni)
+    Map door = state.doors?.get(doorKey(parts[2], parts[3])) as Map
+    if (!child || !door || state.hubs?.get(parts[2]) != true) {
+        if (child) updatePet(child, [syncStatus: "hub offline"])
+        return
+    }
+    if (child.currentValue("syncStatus") == "awaiting flap") return
+    String attribute
+    if (action == "mode" && value in ["unlocked", "keep in", "keep out", "locked"]) {
+        attribute = "flapMode"
+        slot = "1"
+    } else if (slot in ["1", "2", "3", "4"] && action == "enabled" && value in ["on", "off"]) {
+        attribute = "curfew" + slot + "Enabled"
+    } else if (slot in ["1", "2", "3", "4"] && action in ["start", "end"] && validTime(value)) {
+        if (value.length() == 5) value += ":00"
+        attribute = "curfew" + slot + (action == "start" ? "Start" : "End")
+    } else return
+    if (child.currentValue(attribute) == value) return
+    child.markPending(JsonOutput.toJson([attribute: attribute, value: value]))
+    try {
+        publishFlapCommand(door.mac.toString(), action, slot, value)
+    } catch (Exception e) {
+        child.failPending()
+    }
+}
+
+// Reuse one existing per-door device when upgrading. Additional legacy devices
+// are retained for manual automation migration and are never chosen for commands.
+private String petIdForDni(String dni) {
+    List parts = dni?.tokenize("-") ?: []
+    if (parts.size() == 3 && parts[0] == "PHLP" && parts[1] == integrationId().toString() && numericId(parts[2])) return parts[2]
+    if (parts.size() == 5 && parts[0] == "PHL" && parts[1] == integrationId().toString() &&
+        hexId(parts[2]) && numericId(parts[3]) && numericId(parts[4])) return parts[4]
+    return null
+}
+
+private def petChild(String pet) {
+    def canonical = getChildDevice(petDni(pet))
+    if (canonical) return canonical
+    return getChildDevices().findAll { petIdForDni(it.deviceNetworkId) == pet }
+        .sort { it.deviceNetworkId }.find { true }
+}
+
+private def ensurePet(String pet) {
+    def child = petChild(pet)
+    if (!child) {
+        String label = state.petNames?.get(pet) ?: ("Pet " + pet)
+        child = addChildDevice("local.pethublocal", "PetHubLocal Pet", petDni(pet), [label: label, isComponent: true])
+        child.updateDataValue("autoLabel", label)
+        updatePet(child, [mqttStatus: device?.currentValue("mqttStatus") ?: "unknown"])
+    }
+    getChildDevices().findAll { petIdForDni(it.deviceNetworkId) == pet && it.deviceNetworkId != child.deviceNetworkId }.each {
+        if (it.currentValue("syncStatus") != "legacy duplicate - migrate automations") {
+            updatePet(it, [syncStatus: "legacy duplicate - migrate automations"])
+        }
+    }
+    return child
+}
+
+private void refreshLabels() {
+    Set pets = getChildDevices().collect { petIdForDni(it.deviceNetworkId) }.findAll { it != null } as Set
+    pets.each { pet ->
+        def child = petChild(pet.toString())
+        String label = state.petNames?.get(pet) ?: ("Pet " + pet)
+        String old = child.getDataValue("autoLabel")
+        if (old && child.label == old && label != old) child.setLabel(label)
+        child.updateDataValue("autoLabel", label)
+        Map location = state.locations?.get(pet) as Map
+        String doorName = location ? state.doors?.get(doorKey(location.hub.toString(), location.door.toString()))?.name : null
+        if (doorName) updatePet(child, [lastDoor: doorName])
+    }
+    (state.doors ?: [:]).each { key, door ->
+        List parts = key.tokenize("-")
+        def flap = getChildDevice(doorDni(parts[0], parts[1]))
+        if (flap) updatePet(flap, [registeredPets: registeredPetsJson(door.slots as Map)])
+    }
+}
+
+private String doorPetAccessJson(Map slots) {
+    return JsonOutput.toJson(new TreeMap(slots ?: [:]))
+}
+
+private String registeredPetsJson(Map slots) {
+    return JsonOutput.toJson((slots ?: [:]).keySet().sort().collect { pet ->
+        [id: pet, name: state.petNames?.get(pet) ?: ("Pet " + pet), mode: slots[pet]]
+    })
+}
+
+private Map assignedDoors(String pet) {
+    return (state.doors ?: [:]).findAll { key, door -> door.slots?.containsKey(pet) } as Map
+}
+
+private void refreshPetAccess(String pet) {
+    def child = petChild(pet)
+    if (!child) return
+    Map doors = assignedDoors(pet)
+    Set modes = doors.values().collect { it.slots[pet] } as Set
+    String mode = !modes || modes.contains("unknown") ? "unknown" : modes.size() == 1 ? modes.first() : "mixed"
+    int online = doors.keySet().count { key -> state.hubs?.get(key.tokenize("-")[0]) == true }
+    String hubStatus = !doors ? "unknown" : online == doors.size() ? "online" : online == 0 ? "offline" : "partial"
+    updatePet(child, [accessMode: mode, hubStatus: hubStatus])
+}
+
+private void refreshAllPets() {
+    Set pets = getChildDevices().collect { petIdForDni(it.deviceNetworkId) }.findAll { it != null } as Set
+    pets.each { refreshPetAccess(it.toString()) }
+}
+
+private Long actionTimestamp(Object value) {
+    try { return value == null ? null : value.toString().toLong() } catch (Exception ignored) { return null }
+}
+
+private void recordLocation(String pet, String hub, String door, Map data) {
+    Map locations = (state.locations ?: [:]) as Map
+    Map previous = locations[pet] as Map
+    Long incomingTime = actionTimestamp(data.last_action_timestamp)
+    Long previousTime = actionTimestamp(previous?.timestamp)
+    if (previousTime != null && (incomingTime == null || incomingTime <= previousTime)) return
+    if (!(data.location in [0, 1])) return
+    Map location = [location: data.location, timestamp: incomingTime, hub: hub, door: door]
+    locations[pet] = location
+    state.locations = locations
+    def child = ensurePet(pet)
+    String doorName = state.doors?.get(doorKey(hub, door))?.name ?: ("Flap " + door)
+    Map update = [presence: data.location == 0 ? "present" : "not present",
+        locationState: data.location == 0 ? "inside" : "outside", lastDoor: doorName]
+    if (incomingTime != null) update.lastActivity = incomingTime.toString()
+    updatePet(child, update)
+}
+
+private void updatePet(def child, Map update) { child.applyPetState(JsonOutput.toJson(update)) }
+
+private boolean canSetDoorPet(String key, Map door, String pet) {
+    String hub = key.tokenize("-")[0]
+    def flap = getChildDevice(doorDni(hub, key.tokenize("-")[1]))
+    return flap != null && door.slots?.containsKey(pet) && state.hubs?.get(hub) == true &&
+        flap.currentValue("syncStatus") != "awaiting flap" &&
+        device?.currentValue("mqttStatus") == "connected"
+}
+
+private boolean sendDoorPetAccess(String key, Map door, String pet, boolean enabled) {
+    String hub = key.tokenize("-")[0], doorId = key.tokenize("-")[1]
+    def flap = getChildDevice(doorDni(hub, doorId))
+    Map expected = new LinkedHashMap(door.slots as Map)
+    expected[pet] = enabled ? "indoor only" : "normal"
+    flap.markPending(JsonOutput.toJson([attribute: "petAccess", value: doorPetAccessJson(expected)]))
+    try {
+        publishInsideOnly(door.mac.toString(), pet, enabled.toString())
+        return true
+    } catch (Exception ignored) {
+        flap.failPending()
+        return false
+    }
+}
+
+def requestDoorPetAccess(String dni, String pet, String mode) {
+    List parts = dni?.tokenize("-") ?: []
+    if (parts.size() != 4 || parts[0] != "PHLD" || parts[1] != integrationId().toString() ||
+        !hexId(parts[2]) || !numericId(parts[3]) || !numericId(pet) || !(mode in ["normal", "indoor only"])) return
+    String key = doorKey(parts[2], parts[3])
+    Map door = state.doors?.get(key) as Map
+    def flap = getChildDevice(dni)
+    if (!door || !canSetDoorPet(key, door, pet)) {
+        if (flap) updatePet(flap, [syncStatus: "hub offline, busy or tag unassigned"])
+        return
+    }
+    if (door.slots[pet] == mode) return
+    sendDoorPetAccess(key, door, pet, mode == "indoor only")
+}
+
+def requestIndoorOnly(String dni, boolean enabled) {
+    String pet = petIdForDni(dni)
+    if (!pet) return
+    def child = petChild(pet)
+    if (!child || child.deviceNetworkId != dni) return
+    Map doors = assignedDoors(pet)
+    String mode = enabled ? "indoor only" : "normal"
+    if (!doors || doors.any { key, door -> !canSetDoorPet(key, door as Map, pet) }) {
+        updatePet(child, [syncStatus: "hub offline, busy or tag unassigned"])
+        return
+    }
+    Map changes = doors.findAll { key, door -> door.slots[pet] != mode } as Map
+    if (!changes) return
+    child.markPending(enabled ? "on" : "off")
+    boolean ok = true
+    changes.each { key, door ->
+        if (!sendDoorPetAccess(key.toString(), door as Map, pet, enabled)) ok = false
+    }
+    if (!ok) child.failPending()
+}
+
+def bridgeStatus(String status) {
+    if (status != "connected") state.hubs = [:]
+    getChildDevices().findAll { it.deviceNetworkId != bridgeDni() }.each {
+        updatePet(it, [mqttStatus: status])
+    }
 }

@@ -115,6 +115,19 @@ assert manager.mqttStatusDisplay("connection failed").contains("#dc3545")
 assert manager.effectiveMqttStatus("connecting", 120000L) == "connection timed out"
 assert manager.effectiveMqttStatus("connecting", 130000L) == "connecting"
 assert manager.effectiveMqttStatus("connected", 120000L) == "connected"
+def appManager = manager
+def bridgeDevice = children["PHL-42-bridge"]
+binding.setVariable("metadata", { Closure ignored -> })
+binding.setVariable("device", bridgeDevice)
+binding.setVariable("parent", [brokerConfig: { [base: "PetHubLocal"] }])
+binding.setVariable("getChildDevices", { -> children.values().findAll { it != bridgeDevice } })
+binding.setVariable("getChildDevice", { String id -> id == bridgeDevice.deviceNetworkId ? null : children[id] })
+manager = new GroovyShell(binding).parse(new File("Hubitat/PetHubLocal/PetHubLocalMqttBridge.groovy"))
+manager.run()
+manager.metaClass.publishInsideOnly = { String mac, String pet, String enabled -> bridgeDevice.commands << [mac, pet, enabled] }
+manager.metaClass.publishFlapCommand = { String mac, String action, String slot, String value ->
+    bridgeDevice.commands << [mac, action, slot, value]
+}
 def send = { String topic, Map data -> manager.receiveMqtt(topic, JsonOutput.toJson(data)) }
 def hub = "0011223344556677"
 def door1 = "PetHubLocal/config/devices/" + hub + "/3001/config"
@@ -173,7 +186,7 @@ assert warnings.isEmpty()
 // Upgrade: reuse one legacy device and flag duplicates without deleting them.
 children.clear()
 stateMap.clear()
-manager.initialize()
+children["PHL-42-bridge"] = bridgeDevice
 def legacy1 = new TestChild(deviceNetworkId: "PHL-42-" + hub + "-3001-123", label: "Mia - Catio")
 def legacy2 = new TestChild(deviceNetworkId: "PHL-42-" + hub + "-3002-123", label: "Mia - Back Door")
 legacy1.data.autoLabel = legacy1.label
@@ -194,7 +207,7 @@ assert warnings.isEmpty()
 children.clear()
 stateMap.clear()
 stateMap.testId = "123456-1"
-manager.testMqttConnection()
+appManager.testMqttConnection()
 assert children.size() == 1
 assert children["PHL-42-bridge"].values.lastTestId == "123456-1"
 println "PetHubLocal multi-door discovery, routing and migration tests passed"

@@ -3,9 +3,9 @@ import groovy.json.JsonSlurper
 
 definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: "OpenAI",
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
-    category: "Convenience", version: appVer())
+    category: "Convenience", version: appVer(), installOnOpen: true)
 
-String appVer() { "3.0.0" }
+String appVer() { "3.1.0" }
 
 preferences {
     page(name: "mainPage")
@@ -38,11 +38,7 @@ def mainPage() {
                 input "mqttUser", "text", title: "Username", required: true
                 input "mqttPassword", "password", title: "Password", required: true
                 input "topicBase", "text", title: "PetHubLocal base topic", defaultValue: "PetHubLocal", required: true
-                if (bridge) {
-                    input "testMqtt", "button", title: "Save & test connection"
-                } else {
-                    paragraph "Select Done to install the app, then reopen it to test the connection."
-                }
+                input "testMqtt", "button", title: "Save & test connection"
             }
             section("Discovery") {
                 paragraph "The app creates one device per pet and one per cat flap. No manual device creation is needed."
@@ -69,7 +65,7 @@ def appButtonHandler(String buttonName) {
 }
 
 def testMqttConnection() {
-    getChildDevice(bridgeDni())?.connectBroker()
+    ensureBridge().connectBroker()
 }
 
 private String mqttStatusDisplay(String status) {
@@ -104,12 +100,16 @@ private boolean numericId(Object value) { value != null && value.toString() ==~ 
 
 def initialize() {
     ["doors", "hubs", "locations", "petNames"].each { state.remove(it) }
+    ensureBridge().connectBroker()
+}
+
+private def ensureBridge() {
     def bridge = getChildDevice(bridgeDni())
     if (!bridge) {
         bridge = addChildDevice("local.pethublocal", "PetHubLocal MQTT Bridge", bridgeDni(),
             [label: "PetHubLocal MQTT Bridge", isComponent: false])
     }
-    bridge.connectBroker()
+    return bridge
 }
 
 // Called only by the bridge driver. Credentials remain in the app settings.

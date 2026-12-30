@@ -57,6 +57,11 @@ def binding = new Binding([
 ])
 def manager = new GroovyShell(binding).parse(new File("PetHubLocalManager.groovy"))
 manager.run()
+manager.mainPage()
+assert rendered.inputs.any { it.contains("testMqtt") }
+assert children.isEmpty()
+rendered.inputs.clear()
+rendered.paragraphs.clear()
 manager.initialize()
 manager.appButtonHandler("testMqtt")
 assert scheduled == [[2, "testMqttConnection", [overwrite: true]]]
@@ -167,4 +172,9 @@ int before = children["PHL-42-bridge"].commands.size()
 manager.requestIndoorOnly(legacy2.deviceNetworkId, true)
 assert children["PHL-42-bridge"].commands.size() == before
 assert warnings.isEmpty()
+children.clear()
+stateMap.clear()
+manager.testMqttConnection()
+assert children.size() == 1
+assert children["PHL-42-bridge"].values.mqttStatus == "connected"
 println "PetHubLocal multi-door discovery, routing and migration tests passed"

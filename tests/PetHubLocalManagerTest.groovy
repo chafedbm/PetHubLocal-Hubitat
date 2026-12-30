@@ -27,6 +27,7 @@ class TestChild {
     }
     void failPending() { values.syncStatus = "command failed" }
     void connectBroker() { values.mqttStatus = "connected" }
+    void connectBrokerForTest(String id) { values.lastTestId = id }
     void publishInsideOnly(String mac, String pet, String enabled) { commands << [mac, pet, enabled] }
     void publishFlapCommand(String mac, String action, String slot, String value) { commands << [mac, action, slot, value] }
 }
@@ -72,11 +73,17 @@ assert rendered.inputs.toString().contains("Back")
 assert !rendered.inputs.toString().contains("Broker URL")
 clock.time += 25000L
 children["PHL-42-bridge"].values.mqttStatus = "authentication rejected"
+children["PHL-42-bridge"].values.connectionTestResult = JsonOutput.toJson([id: "old", status: "connection timed out"])
+rendered.paragraphs.clear()
+manager.mainPage()
+assert !rendered.paragraphs.any { it.contains("authentication rejected") }
+children["PHL-42-bridge"].values.connectionTestResult = JsonOutput.toJson([id: stateMap.testId, status: "authentication rejected"])
 rendered.paragraphs.clear()
 manager.mainPage()
 assert rendered.options.refreshInterval == 3
 assert rendered.paragraphs.any { it.contains("authentication rejected") }
 children["PHL-42-bridge"].values.mqttStatus = "connected"
+children["PHL-42-bridge"].values.connectionTestResult = JsonOutput.toJson([id: stateMap.testId, status: "connected"])
 rendered.inputs.clear()
 rendered.paragraphs.clear()
 manager.mainPage()
@@ -175,7 +182,8 @@ assert children["PHL-42-bridge"].commands.size() == before
 assert warnings.isEmpty()
 children.clear()
 stateMap.clear()
+stateMap.testId = "123456-1"
 manager.testMqttConnection()
 assert children.size() == 1
-assert children["PHL-42-bridge"].values.mqttStatus == "connected"
+assert children["PHL-42-bridge"].values.lastTestId == "123456-1"
 println "PetHubLocal multi-door discovery, routing and migration tests passed"

@@ -4,6 +4,7 @@ metadata {
     definition(name: "PetHubLocal MQTT Bridge", namespace: "local.pethublocal", author: "OpenAI", version: deviceVer()) {
         capability "Initialize"
         command "connectBroker"
+        command "connectBrokerForTest", [[name: "testId", type: "STRING"]]
         command "disconnectBroker"
         command "publishInsideOnly", [[name: "mac", type: "STRING"], [name: "petId", type: "STRING"],
                                       [name: "enabled", type: "STRING"]]
@@ -11,10 +12,11 @@ metadata {
                                       [name: "slot", type: "STRING"], [name: "value", type: "STRING"]]
         attribute "mqttStatus", "string"
         attribute "connectionDeadline", "number"
+        attribute "connectionTestResult", "string"
     }
 }
 
-String deviceVer() { "2.1.2" }
+String deviceVer() { "2.1.3" }
 
 private Integer connectionTimeoutSeconds() { 10 }
 
@@ -23,10 +25,20 @@ def installed() { }
 def updated() { connectBroker() }
 def uninstalled() { disconnectBroker() }
 
-def connectBroker() {
+def connectBroker() { startBrokerConnection(null) }
+
+def connectBrokerForTest(String testId) {
+    if (!(testId ==~ /[0-9]{1,18}-[0-9]{1,10}/)) return
+    startBrokerConnection(testId)
+}
+
+private void startBrokerConnection(String testId) {
     unschedule()
     state.subscribed = false
+    state.activeTestId = null
     try { interfaces.mqtt.disconnect() } catch (Exception ignored) { }
+    state.activeTestId = testId
+    reportStatus("connecting")
     try {
         Map config = parent.brokerConfig() as Map
         if (!config.url || !config.user || !config.password) {
@@ -42,7 +54,6 @@ def connectBroker() {
         Long deadline = now() + connectionTimeoutSeconds() * 1000L
         state.connectionDeadline = deadline
         sendEvent(name: "connectionDeadline", value: deadline)
-        reportStatus("connecting")
         runIn(connectionTimeoutSeconds(), "connectionWatchdog", [overwrite: true, data: [attempt: attempt]])
         runEvery1Minute("checkConnection")
         interfaces.mqtt.connect(config.url, "Hubitat-PHL-" + device.id, config.user, config.password)
@@ -179,6 +190,7 @@ def publishFlapCommand(String mac, String action, String slot, String value) {
 def disconnectBroker() {
     unschedule()
     state.subscribed = false
+    state.activeTestId = null
     try { interfaces.mqtt.disconnect() } catch (Exception ignored) { }
     reportStatus("disconnected")
 }
@@ -186,5 +198,9 @@ def disconnectBroker() {
 private void reportStatus(String value) {
     state.mqttPhase = value
     sendEvent(name: "mqttStatus", value: value)
+    if (state.activeTestId && value != "connecting") {
+        sendEvent(name: "connectionTestResult", value: JsonOutput.toJson([id: state.activeTestId, status: value]))
+        state.activeTestId = null
+    }
     try { parent.bridgeStatus(value) } catch (Exception ignored) { }
 }

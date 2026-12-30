@@ -5,7 +5,7 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer(), installOnOpen: true)
 
-String appVer() { "3.1.1" }
+String appVer() { "3.1.2" }
 
 preferences {
     page(name: "mainPage")
@@ -16,7 +16,8 @@ def mainPage() {
     String rawStatus = bridge?.currentValue("mqttStatus") ?: "not connected"
     def deadline = bridge?.currentValue("connectionDeadline")
     boolean testing = state.showTestStatus == true && state.testStarted != null
-    if (testing && now() - (state.testStarted as Long) >= 3000L && rawStatus == "connected") {
+    String testStatus = testing ? testResultFor(bridge?.currentValue("connectionTestResult"), state.testId?.toString()) : null
+    if (testing && testStatus == "connected") {
         state.remove("showTestStatus")
         testing = false
     }
@@ -25,10 +26,8 @@ def mainPage() {
     dynamicPage(pageOptions) {
         if (testing) {
             section("MQTT connection test") {
-                // The bridge can block in connect(); app state may not be saved until it returns.
-                // Read the bridge directly after the short scheduling delay.
-                boolean starting = now() - (state.testStarted as Long) < 3000L
-                String status = starting ? "connecting" : effectiveMqttStatus(rawStatus, deadline)
+                // Only display a terminal result belonging to this button press.
+                String status = testStatus ?: (now() - (state.testStarted as Long) >= 15000L ? "connection timed out" : "connecting")
                 paragraph mqttStatusDisplay(status)
                 input "editMqttSettings", "button", title: "Back"
             }
@@ -48,6 +47,14 @@ def mainPage() {
     }
 }
 
+private String testResultFor(Object value, String id) {
+    if (!value || !id) return null
+    try {
+        Map result = new JsonSlurper().parseText(value.toString()) as Map
+        return result.id?.toString() == id ? result.status?.toString() : null
+    } catch (Exception ignored) { return null }
+}
+
 private String effectiveMqttStatus(String status, Object deadline) {
     if (status == "connecting" && deadline && now() >= (deadline as Long)) return "connection timed out"
     return status
@@ -57,6 +64,8 @@ def appButtonHandler(String buttonName) {
     if (buttonName == "testMqtt") {
         state.showTestStatus = true
         state.testStarted = now()
+        state.testSequence = ((state.testSequence ?: 0) as Long) + 1L
+        state.testId = state.testStarted.toString() + "-" + state.testSequence.toString()
         // Hubitat saves submitted inputs after the button handler returns.
         runIn(2, "testMqttConnection", [overwrite: true])
     } else if (buttonName == "editMqttSettings") {
@@ -65,7 +74,7 @@ def appButtonHandler(String buttonName) {
 }
 
 def testMqttConnection() {
-    ensureBridge().connectBroker()
+    if (state.testId) ensureBridge().connectBrokerForTest(state.testId.toString())
 }
 
 private String mqttStatusDisplay(String status) {

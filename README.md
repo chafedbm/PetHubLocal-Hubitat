@@ -18,6 +18,8 @@ The app shows connection status in color. An invalid broker URL is rejected befo
 
 Connection attempts have a 10-second watchdog. If Hubitat has not reported a connection by then, the manager displays a timeout and the bridge attempts to disconnect. Hubitat may still be finishing its underlying network call. The bridge retries periodically.
 
+Each manual connection test displays the result for that specific attempt. Automatic retries do not replace the test result. Start another test to check changed settings.
+
 ## Install with Hubitat Package Manager
 
 1. Install Hubitat Package Manager (HPM) if it is not already installed.

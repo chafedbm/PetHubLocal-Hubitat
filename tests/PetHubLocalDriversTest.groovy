@@ -118,4 +118,10 @@ connectionBridge.connectionWatchdog([attempt: 1L])
 assert connectionState.mqttPhase == "connecting"
 connectionBridge.connectionWatchdog([attempt: 2L])
 assert connectionState.mqttPhase == "connected"
+connectionBridge.connectBrokerForTest("123456-1")
+connectionBridge.mqttClientStatus("Error: Bad user name or password")
+def results = connectionEvents.findAll { it.name == "connectionTestResult" }
+assert new JsonSlurper().parseText(results.last().value) == [id: "123456-1", status: "authentication rejected"]
+connectionBridge.connectBroker()
+assert connectionEvents.count { it.name == "connectionTestResult" } == results.size()
 println "PetHubLocal connection watchdog tests passed"

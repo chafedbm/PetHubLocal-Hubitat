@@ -55,6 +55,31 @@ assert events.contains([name: "presence", value: "present"])
 assert events.contains([name: "switch", value: "on"])
 assert events.contains([name: "syncStatus", value: "state reported"])
 assert !stateMap.containsKey("pending")
+pet.markPending("off")
+pet.applyPetState(JsonOutput.toJson([accessMode: "mixed", lastDoor: "Back Door"]))
+assert stateMap.pending == "off"
+assert events.contains([name: "switch", value: "off"])
+assert events.contains([name: "lastDoor", value: "Back Door"])
+pet.applyPetState(JsonOutput.toJson([accessMode: "normal"]))
+assert !stateMap.containsKey("pending")
+
+def doorEvents = []
+def doorRequests = []
+def doorState = [:]
+def doorBinding = new Binding([
+    metadata: { Closure ignored -> }, state: doorState, device: [deviceNetworkId: "door"],
+    parent: [requestDoorPetAccess: { String id, String petId, String mode -> doorRequests << [id, petId, mode] }],
+    sendEvent: { Map event -> doorEvents << event }, runIn: { int seconds, String method, Map options -> },
+    unschedule: { String ignored -> }
+])
+def door = new GroovyShell(doorBinding).parse(new File("PetHubLocalCatFlap.groovy"))
+door.run()
+door.setPetAccess("123", "indoor only")
+assert doorRequests == [["door", "123", "indoor only"]]
+door.markPending(JsonOutput.toJson([attribute: "petAccess", value: '{"123":"indoor only"}']))
+door.applyPetState(JsonOutput.toJson([petAccess: '{"123":"indoor only"}']))
+assert !doorState.containsKey("pending")
+assert doorEvents.contains([name: "syncStatus", value: "state reported"])
 println "PetHubLocal bridge and pet driver tests passed"
 
 def clock = [time: 1000L]

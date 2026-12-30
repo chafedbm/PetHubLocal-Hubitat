@@ -7,12 +7,24 @@ class TestChild {
     Map values = [:]
     Map data = [:]
     List commands = []
+    Map pending = [:]
     void updateDataValue(String key, String value) { data[key] = value }
     String getDataValue(String key) { data[key] }
     void setLabel(String value) { label = value }
     Object currentValue(String key) { values[key] }
-    void applyPetState(String json) { values.putAll(new JsonSlurper().parseText(json)) }
-    void markPending(String desired) { values.syncStatus = "awaiting flap" }
+    void applyPetState(String json) {
+        Map update = new JsonSlurper().parseText(json) as Map
+        values.putAll(update)
+        if (pending && update[pending.attribute] == pending.value) {
+            pending = [:]
+            values.syncStatus = "state reported"
+        }
+    }
+    void markPending(String desired) {
+        pending = desired.startsWith("{") ? new JsonSlurper().parseText(desired) as Map :
+            [attribute: "accessMode", value: desired == "on" ? "indoor only" : "normal"]
+        values.syncStatus = "awaiting flap"
+    }
     void failPending() { values.syncStatus = "command failed" }
     void connectBroker() { values.mqttStatus = "connected" }
     void publishInsideOnly(String mac, String pet, String enabled) { commands << [mac, pet, enabled] }
@@ -81,26 +93,78 @@ assert manager.effectiveMqttStatus("connecting", 130000L) == "connecting"
 assert manager.effectiveMqttStatus("connected", 120000L) == "connected"
 def send = { String topic, Map data -> manager.receiveMqtt(topic, JsonOutput.toJson(data)) }
 def hub = "0011223344556677"
-send("PetHubLocal/config/devices/" + hub + "/3001/config",
-    [device_type: 6, mac: "AA:BB:CC:DD:EE:FF:00:11", name: "Catio",
-     lock_state: 6, tag_slots: [[pet_id: 123, confirmed: true, lock_state: 3],
-                              [pet_id: 456, confirmed: true, lock_state: 2]]])
-assert children.size() == 4
-def flap = children["PHLD-42-" + hub + "-3001"]
-assert flap.values.flapMode == "unlocked"
+def door1 = "PetHubLocal/config/devices/" + hub + "/3001/config"
+def door2 = "PetHubLocal/config/devices/" + hub + "/3002/config"
+def config1 = [device_type: 6, mac: "AA:BB:CC:DD:EE:FF:00:11", name: "Catio", lock_state: 6,
+    tag_slots: [[pet_id: 123, confirmed: true, lock_state: 3], [pet_id: 456, confirmed: true, lock_state: 2]]]
+def config2 = [device_type: 6, mac: "AA:BB:CC:DD:EE:FF:00:22", name: "Back Door", lock_state: 6,
+    tag_slots: [[pet_id: 123, confirmed: true, lock_state: 2]]]
+send(door1, config1)
+send(door2, config2)
 send("PetHubLocal/config/pets/123/config", [name: "Mia"])
-def mia = children["PHL-42-" + hub + "-3001-123"]
-assert mia.label == "Mia - Catio"
-assert mia.values.accessMode == "indoor only"
-send("PetHubLocal/config/pets/123/hubs/" + hub + "/devices/3001", [location: 0, last_action_timestamp: 42])
-assert mia.values.presence == "present"
+send("PetHubLocal/config/pets/456/config", [name: "Nova"])
+assert children.size() == 5 // bridge, two doors, two cats
+def flap = children["PHLD-42-" + hub + "-3001"]
+def flap2 = children["PHLD-42-" + hub + "-3002"]
+def mia = children["PHLP-42-123"]
+assert mia.label == "Mia"
+assert mia.values.accessMode == "mixed"
+assert new JsonSlurper().parseText(flap2.values.registeredPets)[0].name == "Mia"
+
+def movement = { String door, int location, long timestamp ->
+    send("PetHubLocal/config/pets/123/hubs/" + hub + "/devices/" + door,
+        [location: location, last_action_timestamp: timestamp])
+}
+movement("3001", 0, 100)
+movement("3002", 1, 200)
+movement("3001", 0, 150) // retained or delayed older message
+assert mia.values.presence == "not present"
+assert mia.values.lastDoor == "Back Door"
+assert mia.values.lastActivity == "200"
 manager.receiveMqtt("PetHubLocal/ha/hub/" + hub + "/LWT", "online")
+def bridge = children["PHL-42-bridge"]
+manager.requestDoorPetAccess(flap2.deviceNetworkId, "123", "indoor only")
+assert bridge.commands == [["AABBCCDDEEFF0022", "123", "true"]]
+config2.tag_slots[0].lock_state = 3
+send(door2, config2)
+assert mia.values.accessMode == "indoor only"
+assert flap2.values.syncStatus == "state reported"
 manager.requestIndoorOnly(mia.deviceNetworkId, false)
-assert children["PHL-42-bridge"].commands == [["AABBCCDDEEFF0011", "123", "false"]]
+assert bridge.commands.takeRight(2) == [["AABBCCDDEEFF0011", "123", "false"], ["AABBCCDDEEFF0022", "123", "false"]] ||
+    bridge.commands.takeRight(2) == [["AABBCCDDEEFF0022", "123", "false"], ["AABBCCDDEEFF0011", "123", "false"]]
+config1.tag_slots[0].lock_state = 2
+send(door1, config1)
+assert mia.values.syncStatus == "awaiting flap"
+config2.tag_slots[0].lock_state = 2
+send(door2, config2)
+assert mia.values.accessMode == "normal"
+assert mia.values.syncStatus == "state reported"
 manager.requestFlapCommand(flap.deviceNetworkId, "mode", "1", "keep in")
-assert children["PHL-42-bridge"].commands.last() == ["AABBCCDDEEFF0011", "mode", "1", "keep in"]
+assert bridge.commands.last() == ["AABBCCDDEEFF0011", "mode", "1", "keep in"]
 flap.values.syncStatus = "state reported"
 manager.requestFlapCommand(flap.deviceNetworkId, "start", "2", "22:30")
-assert children["PHL-42-bridge"].commands.last() == ["AABBCCDDEEFF0011", "start", "2", "22:30:00"]
+assert bridge.commands.last() == ["AABBCCDDEEFF0011", "start", "2", "22:30:00"]
 assert warnings.isEmpty()
-println "PetHubLocal discovery and routing tests passed"
+
+// Upgrade: reuse one legacy device and flag duplicates without deleting them.
+children.clear()
+stateMap.clear()
+manager.initialize()
+def legacy1 = new TestChild(deviceNetworkId: "PHL-42-" + hub + "-3001-123", label: "Mia - Catio")
+def legacy2 = new TestChild(deviceNetworkId: "PHL-42-" + hub + "-3002-123", label: "Mia - Back Door")
+legacy1.data.autoLabel = legacy1.label
+legacy2.data.autoLabel = legacy2.label
+children[legacy1.deviceNetworkId] = legacy1
+children[legacy2.deviceNetworkId] = legacy2
+send("PetHubLocal/config/pets/123/config", [name: "Mia"])
+send(door1, config1)
+send(door2, config2)
+assert !children.containsKey("PHLP-42-123")
+assert legacy1.label == "Mia"
+assert legacy2.values.syncStatus == "legacy duplicate - migrate automations"
+manager.receiveMqtt("PetHubLocal/ha/hub/" + hub + "/LWT", "online")
+int before = children["PHL-42-bridge"].commands.size()
+manager.requestIndoorOnly(legacy2.deviceNetworkId, true)
+assert children["PHL-42-bridge"].commands.size() == before
+assert warnings.isEmpty()
+println "PetHubLocal multi-door discovery, routing and migration tests passed"

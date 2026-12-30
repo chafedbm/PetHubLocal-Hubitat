@@ -3,6 +3,8 @@ import groovy.json.JsonSlurper
 metadata {
     definition(name: "PetHubLocal Cat Flap", namespace: "local.pethublocal", author: "OpenAI", version: deviceVer()) {
         command "setFlapMode", [[name: "mode", type: "ENUM", constraints: ["unlocked", "keep in", "keep out", "locked"]]]
+        command "setPetAccess", [[name: "pet ID", type: "STRING"],
+                                 [name: "mode", type: "ENUM", constraints: ["normal", "indoor only"]]]
         command "setCurfewEnabled", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
                                      [name: "enabled", type: "ENUM", constraints: ["on", "off"]]]
         command "setCurfewStart", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
@@ -16,6 +18,8 @@ metadata {
         attribute "mqttStatus", "string"
         attribute "hubStatus", "string"
         attribute "syncStatus", "string"
+        attribute "petAccess", "string"
+        attribute "registeredPets", "string"
         attribute "curfew1Enabled", "enum", ["on", "off"]
         attribute "curfew2Enabled", "enum", ["on", "off"]
         attribute "curfew3Enabled", "enum", ["on", "off"]
@@ -31,9 +35,10 @@ metadata {
     }
 }
 
-String deviceVer() { "1.0.0" }
+String deviceVer() { "2.0.0" }
 
 def setFlapMode(String mode) { parent.requestFlapCommand(device.deviceNetworkId, "mode", "1", mode) }
+def setPetAccess(String petId, String mode) { parent.requestDoorPetAccess(device.deviceNetworkId, petId, mode) }
 def setCurfewEnabled(String period, String enabled) {
     parent.requestFlapCommand(device.deviceNetworkId, "enabled", period, enabled)
 }
@@ -55,7 +60,7 @@ def markPending(String json) {
 def applyPetState(String json) {
     Map update = new JsonSlurper().parseText(json) as Map
     update.each { key, value ->
-        if (value != null && (key in ["flapMode", "mqttStatus", "hubStatus", "syncStatus"] ||
+        if (value != null && (key in ["flapMode", "mqttStatus", "hubStatus", "syncStatus", "petAccess", "registeredPets"] ||
             key.toString() ==~ /curfew[1-4](Enabled|Start|End)/)) {
             sendEvent(name: key.toString(), value: value.toString())
         }

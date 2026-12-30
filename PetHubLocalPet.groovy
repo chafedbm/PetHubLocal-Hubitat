@@ -8,17 +8,17 @@ metadata {
         command "applyPetState", [[name: "stateJson", type: "STRING"]]
         command "markPending", [[name: "desired", type: "STRING"]]
         command "failPending"
-        attribute "accessMode", "enum", ["normal", "indoor only", "unknown"]
-        attribute "flapMode", "enum", ["unlocked", "keep in", "keep out", "locked", "unknown"]
+        attribute "accessMode", "enum", ["normal", "indoor only", "mixed", "unknown"]
         attribute "locationState", "enum", ["inside", "outside", "unknown"]
         attribute "syncStatus", "string"
         attribute "mqttStatus", "string"
         attribute "hubStatus", "string"
         attribute "lastActivity", "string"
+        attribute "lastDoor", "string"
     }
 }
 
-String deviceVer() { "2.0.0" }
+String deviceVer() { "3.0.0" }
 
 def on() { parent.requestIndoorOnly(device.deviceNetworkId, true) }
 def off() { parent.requestIndoorOnly(device.deviceNetworkId, false) }
@@ -36,7 +36,7 @@ def markPending(String desired) {
 
 def applyPetState(String stateJson) {
     Map update = new JsonSlurper().parseText(stateJson) as Map
-    ["presence", "locationState", "accessMode", "flapMode", "mqttStatus", "hubStatus", "lastActivity", "syncStatus"].each { key ->
+    ["presence", "locationState", "accessMode", "mqttStatus", "hubStatus", "lastActivity", "lastDoor", "syncStatus"].each { key ->
         if (update.containsKey(key) && update[key] != null) sendEvent(name: key, value: update[key].toString())
     }
     if (update.accessMode in ["normal", "indoor only"]) {
@@ -49,6 +49,9 @@ def applyPetState(String stateJson) {
         } else if (!state.pending) {
             sendEvent(name: "syncStatus", value: "state reported")
         }
+    } else if (update.accessMode == "mixed") {
+        sendEvent(name: "switch", value: "off")
+        if (!state.pending) sendEvent(name: "syncStatus", value: "state reported")
     }
 }
 

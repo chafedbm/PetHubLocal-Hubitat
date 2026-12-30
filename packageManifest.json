@@ -6,7 +6,7 @@
   "dateReleased": "2026-12-29",
   "licenseFile": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/LICENSE",
   "documentationLink": "https://github.com/chafedbm/PetHubLocal-Hubitat#readme",
-  "releaseNotes": "PetHubLocal Manager: 2.1.7 to 2.1.8. Return to settings automatically after a successful connection test.",
+  "releaseNotes": "Major device model change. Manager 2.1.8 to 3.0.0; Pet 2.0.0 to 3.0.0; Cat Flap 1.0.0 to 2.0.0. One presence device per cat across all doors. Door-specific access is set on each flap. Review existing automations before upgrading.",
   "apps": [
     {
       "id": "4df94346-c4bf-41a7-b9ef-3cb61bcacbec",
@@ -15,7 +15,7 @@
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalManager.groovy",
       "required": true,
       "oauth": false,
-      "version": "2.1.8"
+      "version": "3.0.0"
     }
   ],
   "drivers": [
@@ -33,7 +33,7 @@
       "namespace": "local.pethublocal",
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalPet.groovy",
       "required": true,
-      "version": "2.0.0"
+      "version": "3.0.0"
     },
     {
       "id": "dba22f77-e1e2-4f03-9301-ecb394fedc3e",
@@ -41,7 +41,7 @@
       "namespace": "local.pethublocal",
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalCatFlap.groovy",
       "required": true,
-      "version": "1.0.0"
+      "version": "2.0.0"
     }
   ]
 }

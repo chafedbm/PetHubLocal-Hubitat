@@ -1,6 +1,6 @@
 # PetHubLocal for Hubitat
 
-Connect Hubitat to a PetHubLocal custom Sure Petcare hub using an MQTT broker. One app creates the bridge, cat flap and registered-pet devices automatically.
+Connect Hubitat to a PetHubLocal custom Sure Petcare hub using an MQTT broker. One app creates the bridge, one device per cat, and one device per cat flap automatically.
 
 PetHubLocal custom hub firmware is Peter's project. This repository provides the Hubitat integration.
 
@@ -43,8 +43,12 @@ No virtual devices need to be created manually. If you already installed the app
 
 - **PetHubLocal Manager** is the Hubitat app that stores broker settings, discovers devices and creates children.
 - **PetHubLocal MQTT Bridge** maintains the single broker connection.
-- **PetHubLocal Pet** provides presence and an indoor-only switch per confirmed pet on each flap. Switch on requests indoor only; off requests normal access.
-- **PetHubLocal Cat Flap** provides flap-wide lock modes and four native curfew periods. Individual pet schedules can be built in Rule Machine using the pet switches.
+- **PetHubLocal Pet** provides one presence sensor per pet across all doors. `lastDoor` identifies the door used for the latest reported movement. The indoor-only switch applies to all assigned doors. On requests indoor only and off requests normal access on all of them.
+- **PetHubLocal Cat Flap** provides flap-wide lock modes, four native curfew periods and `setPetAccess(petId, mode)` for a specific pet at that door. The `registeredPets` attribute lists pet IDs, names and reported modes as JSON. `petAccess` lists IDs and modes. Rule Machine can call the door command for door-specific schedules.
+
+The pet's `accessMode` is `mixed` when its doors disagree. The switch is off for mixed access; use `setAccessMode` to explicitly set all doors to normal or indoor only. An unknown mode means the available reports do not establish a uniform setting.
+
+Upgrades from the per-door pet model reuse one existing pet device where possible. Additional legacy duplicates are marked in `syncStatus` and left in place so their automations can be migrated manually. The reused pet switch now controls all assigned doors. Review existing automations before enabling them. Fresh installations create only one pet device per pet.
 
 State comes from the custom hub. A command remains pending until reported state confirms it and times out after 90 seconds. Keep the doorway secured during the first live permission test. Device events follow Hubitat's retention settings; this integration has no separate long-term movement database.
 

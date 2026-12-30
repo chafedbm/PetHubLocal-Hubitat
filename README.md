@@ -52,6 +52,8 @@ The pet's `accessMode` is `mixed` when its doors disagree. The switch is off for
 
 Upgrades from the per-door pet model reuse one existing pet device where possible. Additional legacy duplicates are marked in `syncStatus` and left in place so their automations can be migrated manually. The reused pet switch now controls all assigned doors. Review existing automations before enabling them. Fresh installations create only one pet device per pet.
 
+Pet access modes show the last reported flap setting. When the Nano reports a different requested setting, the pet's sync status shows **awaiting flap** until the flap reports the change.
+
 State comes from the custom hub. A command remains pending until reported state confirms it and times out after 90 seconds. Keep the doorway secured during the first live permission test. Device events follow Hubitat's retention settings; this integration has no separate long-term movement database.
 
 ## Updates

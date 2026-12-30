@@ -18,7 +18,7 @@ metadata {
     }
 }
 
-String deviceVer() { "3.0.0" }
+String deviceVer() { "3.0.1" }
 
 def on() { parent.requestIndoorOnly(device.deviceNetworkId, true) }
 def off() { parent.requestIndoorOnly(device.deviceNetworkId, false) }
@@ -42,6 +42,7 @@ def applyPetState(String stateJson) {
     if (update.accessMode in ["normal", "indoor only"]) {
         String value = update.accessMode == "indoor only" ? "on" : "off"
         sendEvent(name: "switch", value: value)
+        if (update.syncStatus == "awaiting flap") return
         if (state.pending == value) {
             state.remove("pending")
             unschedule("checkPending")
@@ -51,7 +52,7 @@ def applyPetState(String stateJson) {
         }
     } else if (update.accessMode == "mixed") {
         sendEvent(name: "switch", value: "off")
-        if (!state.pending) sendEvent(name: "syncStatus", value: "state reported")
+        if (!state.pending && !update.syncStatus) sendEvent(name: "syncStatus", value: "state reported")
     }
 }
 

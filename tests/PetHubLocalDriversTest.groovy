@@ -56,6 +56,9 @@ assert events.contains([name: "switch", value: "on"])
 assert events.contains([name: "syncStatus", value: "state reported"])
 assert !stateMap.containsKey("pending")
 pet.markPending("off")
+pet.applyPetState(JsonOutput.toJson([accessMode: "indoor only", syncStatus: "awaiting flap"]))
+assert events.contains([name: "syncStatus", value: "awaiting flap"])
+assert stateMap.pending == "off"
 pet.applyPetState(JsonOutput.toJson([accessMode: "mixed", lastDoor: "Back Door"]))
 assert stateMap.pending == "off"
 assert events.contains([name: "switch", value: "off"])

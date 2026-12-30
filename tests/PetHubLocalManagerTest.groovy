@@ -159,6 +159,15 @@ movement("3001", 0, 150) // retained or delayed older message
 assert mia.values.presence == "not present"
 assert mia.values.lastDoor == "Back Door"
 assert mia.values.lastActivity == "200"
+// Nano reports the old state until the flap confirms a requested change.
+config1.tag_slots[0].lock_state_req = 2
+config1.tag_slots[0].lock_state_req_time = 12345
+send(door1, config1)
+assert mia.values.accessMode == "mixed"
+assert mia.values.syncStatus == "awaiting flap"
+config1.tag_slots[0].remove("lock_state_req")
+send(door1, config1)
+
 manager.receiveMqtt("PetHubLocal/ha/hub/" + hub + "/LWT", "online")
 def bridge = children["PHL-42-bridge"]
 manager.requestDoorPetAccess(flap2.deviceNetworkId, "123", "indoor only")

@@ -22,7 +22,7 @@ metadata {
     }
 }
 
-String deviceVer() { "3.1.0" }
+String deviceVer() { "3.1.1" }
 
 private Integer connectionTimeoutSeconds() { 5 }
 
@@ -248,13 +248,18 @@ def receiveMqtt(String topic, String payload) {
             String mac = data.mac?.toString()?.replaceAll(":", "")?.toUpperCase()
             if (!hexId(mac)) return
             Map slots = [:]
+            Map requests = [:]
             (data.tag_slots ?: []).findAll { it.confirmed == true && numericId(it.pet_id) }.each {
-                slots[it.pet_id.toString()] = it.lock_state == 3 ? "indoor only" : it.lock_state == 2 ? "normal" : "unknown"
+                String pet = it.pet_id.toString()
+                slots[pet] = it.lock_state == 3 ? "indoor only" : it.lock_state == 2 ? "normal" : "unknown"
+                if (it.lock_state_req in [2, 3] && it.lock_state_req != it.lock_state) {
+                    requests[pet] = it.lock_state_req == 3 ? "indoor only" : "normal"
+                }
             }
             Map doors = (state.doors ?: [:]) as Map
             Map oldSlots = (doors[doorKey(hub, door)]?.slots ?: [:]) as Map
             doors[doorKey(hub, door)] = [mac: mac, name: data.name?.toString() ?: ("Flap " + door),
-                mode: flapMode(data.device_config?.lock_state ?: data.lock_state), slots: slots]
+                mode: flapMode(data.device_config?.lock_state ?: data.lock_state), slots: slots, requests: requests]
             state.doors = doors
             def flap = ensureDoor(hub, door, doors[doorKey(hub, door)].name)
             Map flapUpdate = [flapMode: flapMode(data.device_config?.lock_state ?: data.lock_state),
@@ -435,7 +440,10 @@ private void refreshPetAccess(String pet) {
     String mode = !modes || modes.contains("unknown") ? "unknown" : modes.size() == 1 ? modes.first() : "mixed"
     int online = doors.keySet().count { key -> state.hubs?.get(key.tokenize("-")[0]) == true }
     String hubStatus = !doors ? "unknown" : online == doors.size() ? "online" : online == 0 ? "offline" : "partial"
-    updatePet(child, [accessMode: mode, hubStatus: hubStatus])
+    boolean pending = doors.values().any { it.requests?.containsKey(pet) }
+    Map update = [accessMode: mode, hubStatus: hubStatus]
+    if (pending) update.syncStatus = "awaiting flap"
+    updatePet(child, update)
 }
 
 private void refreshAllPets() {
@@ -501,7 +509,7 @@ def requestDoorPetAccess(String dni, String pet, String mode) {
         if (flap) updatePet(flap, [syncStatus: "hub offline, busy or tag unassigned"])
         return
     }
-    if (door.slots[pet] == mode) return
+    if ((door.requests?.get(pet) ?: door.slots[pet]) == mode) return
     sendDoorPetAccess(key, door, pet, mode == "indoor only")
 }
 
@@ -516,7 +524,7 @@ def requestIndoorOnly(String dni, boolean enabled) {
         updatePet(child, [syncStatus: "hub offline, busy or tag unassigned"])
         return
     }
-    Map changes = doors.findAll { key, door -> door.slots[pet] != mode } as Map
+    Map changes = doors.findAll { key, door -> (door.requests?.get(pet) ?: door.slots[pet]) != mode } as Map
     if (!changes) return
     child.markPending(enabled ? "on" : "off")
     boolean ok = true

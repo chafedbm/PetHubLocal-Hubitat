@@ -2,11 +2,11 @@
   "packageName": "PetHubLocal for Hubitat",
   "minimumHEVersion": "2.3.0",
   "author": "PetHubLocal contributors",
-  "version": "3.1.1",
+  "version": "3.1.2",
   "dateReleased": "2026-12-30",
   "licenseFile": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/LICENSE",
   "documentationLink": "https://github.com/chafedbm/PetHubLocal-Hubitat#readme",
-  "releaseNotes": "Hide internal flap state helpers from the command screen.",
+  "releaseNotes": "Show pending pet access changes while the flap awaits confirmation.",
   "apps": [
     {
       "id": "4df94346-c4bf-41a7-b9ef-3cb61bcacbec",
@@ -25,7 +25,7 @@
       "namespace": "local.pethublocal",
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalMqttBridge.groovy",
       "required": true,
-      "version": "3.1.0"
+      "version": "3.1.1"
     },
     {
       "id": "5541b976-e2d2-491f-8779-aff134605955",
@@ -33,7 +33,7 @@
       "namespace": "local.pethublocal",
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalPet.groovy",
       "required": true,
-      "version": "3.0.0"
+      "version": "3.0.1"
     },
     {
       "id": "dba22f77-e1e2-4f03-9301-ecb394fedc3e",

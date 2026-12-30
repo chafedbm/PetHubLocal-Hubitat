@@ -16,7 +16,7 @@ Use **Save & test connection** on the first setup screen to submit the broker se
 
 The app shows connection status in color. An invalid broker URL is rejected before connecting. If a valid address cannot be reached, check the address, port and network. Authentication rejection is shown when Hubitat reports it; some brokers return only a generic connection failure.
 
-Connection attempts have a 10-second watchdog. If Hubitat has not reported a connection by then, the manager displays a timeout and the bridge attempts to disconnect. Hubitat may still be finishing its underlying network call. The bridge retries periodically.
+Connection attempts have a 5-second watchdog. If Hubitat has not reported a connection by then, the manager displays a timeout and the bridge attempts to disconnect. Hubitat may still be finishing its underlying network call. The bridge retries periodically.
 
 Each manual connection test displays the result for that specific attempt. Automatic retries do not replace the test result. Start another test to check changed settings.
 

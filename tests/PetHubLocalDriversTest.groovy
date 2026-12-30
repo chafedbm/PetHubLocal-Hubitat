@@ -9,7 +9,7 @@ def bridgeBinding = new Binding([
     metadata: { Closure ignored -> }, interfaces: [mqtt: mqtt],
     parent: [brokerConfig: { [base: "PetHubLocal"] }]
 ])
-def bridge = new GroovyShell(bridgeBinding).parse(new File("PetHubLocalMqttBridge.groovy"))
+def bridge = new GroovyShell(bridgeBinding).parse(new File("Hubitat/PetHubLocal/PetHubLocalMqttBridge.groovy"))
 bridge.run()
 assert bridge.mqttFailureStatus("Bad user name or password") == "authentication rejected"
 assert bridge.mqttFailureStatus("Not authorized to connect") == "authentication rejected"
@@ -45,7 +45,7 @@ def petBinding = new Binding([
     sendEvent: { Map event -> events << event }, runIn: { int seconds, String method, Map options -> },
     unschedule: { String ignored -> }
 ])
-def pet = new GroovyShell(petBinding).parse(new File("PetHubLocalPet.groovy"))
+def pet = new GroovyShell(petBinding).parse(new File("Hubitat/PetHubLocal/PetHubLocalPet.groovy"))
 pet.run()
 pet.setAccessMode("indoor only")
 assert requests == [["pet", true]]
@@ -72,7 +72,7 @@ def doorBinding = new Binding([
     sendEvent: { Map event -> doorEvents << event }, runIn: { int seconds, String method, Map options -> },
     unschedule: { String ignored -> }
 ])
-def door = new GroovyShell(doorBinding).parse(new File("PetHubLocalCatFlap.groovy"))
+def door = new GroovyShell(doorBinding).parse(new File("Hubitat/PetHubLocal/PetHubLocalCatFlap.groovy"))
 door.run()
 door.setPetAccess("123", "indoor only")
 assert doorRequests == [["door", "123", "indoor only"]]
@@ -102,12 +102,12 @@ def connectionBinding = new Binding([
     unschedule: { -> }, runIn: { int delay, String method, Map options -> jobs << [delay, method, options] },
     runEvery1Minute: { String ignored -> }, sendEvent: { Map event -> connectionEvents << event }
 ])
-def connectionBridge = new GroovyShell(connectionBinding).parse(new File("PetHubLocalMqttBridge.groovy"))
+def connectionBridge = new GroovyShell(connectionBinding).parse(new File("Hubitat/PetHubLocal/PetHubLocalMqttBridge.groovy"))
 connectionBridge.run()
 connectionBridge.connectBroker()
 assert connectionState.mqttPhase == "connecting"
-assert jobs.any { it[0] == 10 && it[1] == "connectionWatchdog" }
-clock.time = 11000L
+assert jobs.any { it[0] == 5 && it[1] == "connectionWatchdog" }
+clock.time = 6000L
 connectionBridge.connectionWatchdog([attempt: 1L])
 assert connectionState.mqttPhase == "connection timed out"
 connectionBridge.mqttClientStatus("Status: Connection succeeded")

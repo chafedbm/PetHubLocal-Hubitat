@@ -5,7 +5,7 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer(), installOnOpen: true)
 
-String appVer() { "3.1.3" }
+String appVer() { "3.1.4" }
 
 preferences {
     page(name: "mainPage")
@@ -19,7 +19,7 @@ def mainPage() {
     String testStatus = testing ? testResultFor(bridge?.currentValue("connectionTestResult"), state.testId?.toString()) : null
     // Return to the settings page for every terminal result, including errors.
     if (testing) {
-        String outcome = testStatus ?: (now() - (state.testStarted as Long) >= 15000L ? "connection timed out" : null)
+        String outcome = testStatus ?: (now() - (state.testStarted as Long) >= 12000L ? "connection timed out" : null)
         if (outcome && outcome != "connecting") {
             state.lastTestStatus = outcome
             state.remove("showTestStatus")
@@ -93,7 +93,7 @@ private String mqttStatusDisplay(String status) {
     String label = colors.containsKey(status) || status in ["not connected", "configuration required"] ? status : "unknown"
     String hint = status == "authentication rejected" ? " Check the broker username, password and account permissions." :
         status == "connection failed" ? " Check the broker address, port and network connection." :
-        status == "connection timed out" ? " No connection within 10 seconds. Check the broker address, port and network." :
+        status == "connection timed out" ? " No connection within 5 seconds. Check the broker address, port and network." :
         status == "invalid broker URL" ? " Enter tcp://host:port, for example tcp://192.168.1.100:1883." : ""
     return "MQTT status: <span style='color:${color};font-weight:bold'>${label}</span>${hint}"
 }

@@ -16,9 +16,9 @@ metadata {
     }
 }
 
-String deviceVer() { "2.1.3" }
+String deviceVer() { "2.1.4" }
 
-private Integer connectionTimeoutSeconds() { 10 }
+private Integer connectionTimeoutSeconds() { 5 }
 
 def initialize() { connectBroker() }
 def installed() { }

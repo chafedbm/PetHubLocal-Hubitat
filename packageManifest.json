@@ -2,11 +2,11 @@
   "packageName": "PetHubLocal for Hubitat",
   "minimumHEVersion": "2.3.0",
   "author": "PetHubLocal contributors",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "dateReleased": "2026-12-30",
   "licenseFile": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/LICENSE",
   "documentationLink": "https://github.com/chafedbm/PetHubLocal-Hubitat#readme",
-  "releaseNotes": "Combine the flap curfew controls into one Set Curfew command.",
+  "releaseNotes": "Hide internal flap state helpers from the command screen.",
   "apps": [
     {
       "id": "4df94346-c4bf-41a7-b9ef-3cb61bcacbec",
@@ -41,7 +41,7 @@
       "namespace": "local.pethublocal",
       "location": "https://raw.githubusercontent.com/chafedbm/PetHubLocal-Hubitat/main/PetHubLocalCatFlap.groovy",
       "required": true,
-      "version": "2.2.0"
+      "version": "2.2.1"
     }
   ]
 }

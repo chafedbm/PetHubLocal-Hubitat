@@ -9,9 +9,6 @@ metadata {
                               [name: "enabled", type: "ENUM", constraints: ["on", "off"]],
                               [name: "start (24-hour HH:mm)", type: "STRING"],
                               [name: "end (24-hour HH:mm)", type: "STRING"]]
-        command "applyPetState", [[name: "stateJson", type: "STRING"]]
-        command "markPending", [[name: "stateJson", type: "STRING"]]
-        command "failPending"
         attribute "flapMode", "enum", ["unlocked", "keep in", "keep out", "locked", "unknown"]
         attribute "mqttStatus", "string"
         attribute "hubStatus", "string"
@@ -33,7 +30,7 @@ metadata {
     }
 }
 
-String deviceVer() { "2.2.0" }
+String deviceVer() { "2.2.1" }
 
 def setFlapMode(String mode) { parent.requestFlapCommand(device.deviceNetworkId, "mode", "1", mode) }
 def setPetAccess(String petId, String mode) { parent.requestDoorPetAccess(device.deviceNetworkId, petId, mode) }

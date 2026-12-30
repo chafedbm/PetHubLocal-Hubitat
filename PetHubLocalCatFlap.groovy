@@ -5,12 +5,10 @@ metadata {
         command "setFlapMode", [[name: "mode", type: "ENUM", constraints: ["unlocked", "keep in", "keep out", "locked"]]]
         command "setPetAccess", [[name: "pet ID", type: "STRING"],
                                  [name: "mode", type: "ENUM", constraints: ["normal", "indoor only"]]]
-        command "setCurfewEnabled", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
-                                     [name: "enabled", type: "ENUM", constraints: ["on", "off"]]]
-        command "setCurfewStart", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
-                                   [name: "time (24-hour HH:mm)", type: "STRING"]]
-        command "setCurfewEnd", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
-                                 [name: "time (24-hour HH:mm)", type: "STRING"]]
+        command "setCurfew", [[name: "period", type: "ENUM", constraints: ["1", "2", "3", "4"]],
+                              [name: "enabled", type: "ENUM", constraints: ["on", "off"]],
+                              [name: "start (24-hour HH:mm)", type: "STRING"],
+                              [name: "end (24-hour HH:mm)", type: "STRING"]]
         command "applyPetState", [[name: "stateJson", type: "STRING"]]
         command "markPending", [[name: "stateJson", type: "STRING"]]
         command "failPending"
@@ -35,10 +33,14 @@ metadata {
     }
 }
 
-String deviceVer() { "2.1.2" }
+String deviceVer() { "2.2.0" }
 
 def setFlapMode(String mode) { parent.requestFlapCommand(device.deviceNetworkId, "mode", "1", mode) }
 def setPetAccess(String petId, String mode) { parent.requestDoorPetAccess(device.deviceNetworkId, petId, mode) }
+def setCurfew(String period, String enabled, String start, String end) {
+    parent.requestCurfew(device.deviceNetworkId, period, enabled, start, end)
+}
+
 def setCurfewEnabled(String period, String enabled) {
     parent.requestFlapCommand(device.deviceNetworkId, "enabled", period, enabled)
 }
@@ -51,7 +53,8 @@ def setCurfewEnd(String period, String time) {
 
 def markPending(String json) {
     Map request = new JsonSlurper().parseText(json) as Map
-    state.pending = [attribute: request.attribute.toString(), value: request.value.toString()]
+    state.pending = request.values instanceof Map ? [values: request.values] :
+        [attribute: request.attribute.toString(), value: request.value.toString()]
     sendEvent(name: "syncStatus", value: "awaiting flap")
     runIn(90, "checkPending", [overwrite: true])
 }
@@ -66,7 +69,9 @@ def applyPetState(String json) {
         }
     }
     Map pending = state.pending as Map
-    if (pending && update[pending.attribute] == pending.value) {
+    boolean confirmed = pending?.values ? pending.values.every { key, value -> update[key] == value } :
+        pending && update[pending.attribute] == pending.value
+    if (confirmed) {
         state.remove("pending")
         unschedule("checkPending")
         sendEvent(name: "syncStatus", value: "state reported")

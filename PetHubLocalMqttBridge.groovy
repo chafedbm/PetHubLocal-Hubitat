@@ -13,6 +13,8 @@ metadata {
                                       [name: "slot", type: "STRING"], [name: "value", type: "STRING"]]
         command "requestIndoorOnly", [[name: "device network ID", type: "STRING"], [name: "enabled", type: "BOOL"]]
         command "requestDoorPetAccess", [[name: "device network ID", type: "STRING"], [name: "pet ID", type: "STRING"], [name: "mode", type: "STRING"]]
+        command "requestCurfew", [[name: "device network ID", type: "STRING"], [name: "period", type: "STRING"],
+                                  [name: "enabled", type: "STRING"], [name: "start", type: "STRING"], [name: "end", type: "STRING"]]
         command "requestFlapCommand", [[name: "device network ID", type: "STRING"], [name: "action", type: "STRING"], [name: "slot", type: "STRING"], [name: "value", type: "STRING"]]
         attribute "mqttStatus", "string"
         attribute "connectionDeadline", "number"
@@ -20,7 +22,7 @@ metadata {
     }
 }
 
-String deviceVer() { "3.0.1" }
+String deviceVer() { "3.1.0" }
 
 private Integer connectionTimeoutSeconds() { 5 }
 
@@ -303,6 +305,30 @@ private def ensureDoor(String hub, String door, String name) {
 
 private boolean validTime(String value) {
     value != null && value ==~ /(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?/
+}
+
+def requestCurfew(String dni, String period, String enabled, String start, String end) {
+    List parts = dni?.tokenize("-") ?: []
+    if (parts.size() != 4 || parts[0] != "PHLD" || parts[1] != integrationId() ||
+        !hexId(parts[2]) || !numericId(parts[3]) || !(period in ["1", "2", "3", "4"]) ||
+        !(enabled in ["on", "off"]) || !validTime(start) || !validTime(end)) return
+    def child = getChildDevice(dni)
+    Map door = state.doors?.get(doorKey(parts[2], parts[3])) as Map
+    if (!child || !door || state.hubs?.get(parts[2]) != true ||
+        device.currentValue("mqttStatus") != "connected" || child.currentValue("syncStatus") == "awaiting flap") return
+    if (start.length() == 5) start += ":00"
+    if (end.length() == 5) end += ":00"
+    String prefix = "curfew" + period
+    Map expected = [(prefix + "Enabled"): enabled, (prefix + "Start"): start, (prefix + "End"): end]
+    if (expected.every { key, value -> child.currentValue(key) == value }) return
+    child.markPending(JsonOutput.toJson([values: expected]))
+    try {
+        publishFlapCommand(door.mac.toString(), "start", period, start)
+        publishFlapCommand(door.mac.toString(), "end", period, end)
+        publishFlapCommand(door.mac.toString(), "enabled", period, enabled)
+    } catch (Exception ignored) {
+        child.failPending()
+    }
 }
 
 def requestFlapCommand(String dni, String action, String slot, String value) {

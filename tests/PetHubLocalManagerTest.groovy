@@ -182,6 +182,14 @@ assert bridge.commands.last() == ["AABBCCDDEEFF0011", "mode", "1", "keep in"]
 flap.values.syncStatus = "state reported"
 manager.requestFlapCommand(flap.deviceNetworkId, "start", "2", "22:30")
 assert bridge.commands.last() == ["AABBCCDDEEFF0011", "start", "2", "22:30:00"]
+flap.values.syncStatus = "state reported"
+manager.requestCurfew(flap.deviceNetworkId, "1", "on", "20:00", "07:00")
+assert bridge.commands.takeRight(3) == [
+    ["AABBCCDDEEFF0011", "start", "1", "20:00:00"],
+    ["AABBCCDDEEFF0011", "end", "1", "07:00:00"],
+    ["AABBCCDDEEFF0011", "enabled", "1", "on"]
+]
+assert flap.pending.values == [curfew1Enabled: "on", curfew1Start: "20:00:00", curfew1End: "07:00:00"]
 assert warnings.isEmpty()
 
 // Upgrade: reuse one legacy device and flag duplicates without deleting them.

@@ -12,7 +12,7 @@ PetHubLocal custom hub firmware is Peter's project. This repository provides the
 
 The app creates the cat flap and registered-pet devices as discovery messages arrive. Home Assistant discovery and IEEE debugging can remain disabled.
 
-Use **Save & test connection** on the first setup screen to submit the broker settings and open the connection status view. The app uses Hubitat's `installOnOpen` option to make the bridge available immediately. The status view refreshes automatically and returns to the settings page when connected. If the test fails, select **Back** to return to the form. The form does not refresh while you edit. **Done** saves and closes the page.
+Use **Save & test connection** on the first setup screen to submit the broker settings and open the connection status view. The app uses Hubitat's `installOnOpen` option to make the bridge available immediately. The status view refreshes automatically and returns to the settings page after success, failure, authentication rejection or timeout. The result remains visible on the settings page. The form does not refresh while you edit. **Done** saves and closes the page.
 
 The app shows connection status in color. An invalid broker URL is rejected before connecting. If a valid address cannot be reached, check the address, port and network. Authentication rejection is shown when Hubitat reports it; some brokers return only a generic connection failure.
 

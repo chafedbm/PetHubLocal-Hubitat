@@ -5,7 +5,7 @@ definition(name: "PetHubLocal Manager", namespace: "local.pethublocal", author: 
     description: "Discovers cat flaps and pets and manages one MQTT connection.",
     category: "Convenience", version: appVer(), installOnOpen: true)
 
-String appVer() { "3.1.2" }
+String appVer() { "3.1.3" }
 
 preferences {
     page(name: "mainPage")
@@ -17,19 +17,21 @@ def mainPage() {
     def deadline = bridge?.currentValue("connectionDeadline")
     boolean testing = state.showTestStatus == true && state.testStarted != null
     String testStatus = testing ? testResultFor(bridge?.currentValue("connectionTestResult"), state.testId?.toString()) : null
-    if (testing && testStatus == "connected") {
-        state.remove("showTestStatus")
-        testing = false
+    // Return to the settings page for every terminal result, including errors.
+    if (testing) {
+        String outcome = testStatus ?: (now() - (state.testStarted as Long) >= 15000L ? "connection timed out" : null)
+        if (outcome && outcome != "connecting") {
+            state.lastTestStatus = outcome
+            state.remove("showTestStatus")
+            testing = false
+        }
     }
     Map pageOptions = [name: "mainPage", title: "PetHubLocal Manager", install: true, uninstall: true]
     if (testing) pageOptions.refreshInterval = 3
     dynamicPage(pageOptions) {
         if (testing) {
             section("MQTT connection test") {
-                // Only display a terminal result belonging to this button press.
-                String status = testStatus ?: (now() - (state.testStarted as Long) >= 15000L ? "connection timed out" : "connecting")
-                paragraph mqttStatusDisplay(status)
-                input "editMqttSettings", "button", title: "Back"
+                paragraph mqttStatusDisplay("connecting")
             }
         } else {
             section("MQTT broker") {
@@ -41,7 +43,11 @@ def mainPage() {
             }
             section("Discovery") {
                 paragraph "The app creates one device per pet and one per cat flap. No manual device creation is needed."
-                paragraph mqttStatusDisplay(effectiveMqttStatus(rawStatus, deadline))
+                if (state.lastTestStatus && state.lastTestStatus != rawStatus) {
+                    paragraph "Last connection test — " + mqttStatusDisplay(state.lastTestStatus)
+                } else {
+                    paragraph mqttStatusDisplay(state.lastTestStatus ?: effectiveMqttStatus(rawStatus, deadline))
+                }
             }
         }
     }
@@ -62,6 +68,7 @@ private String effectiveMqttStatus(String status, Object deadline) {
 
 def appButtonHandler(String buttonName) {
     if (buttonName == "testMqtt") {
+        state.remove("lastTestStatus")
         state.showTestStatus = true
         state.testStarted = now()
         state.testSequence = ((state.testSequence ?: 0) as Long) + 1L

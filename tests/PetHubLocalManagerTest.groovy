@@ -56,7 +56,7 @@ def binding = new Binding([
         child
     }
 ])
-def manager = new GroovyShell(binding).parse(new File("PetHubLocalManager.groovy"))
+def manager = new GroovyShell(binding).parse(new File("Hubitat/PetHubLocal/PetHubLocalManager.groovy"))
 manager.run()
 manager.mainPage()
 assert rendered.inputs.any { it.contains("testMqtt") }
@@ -68,20 +68,37 @@ manager.appButtonHandler("testMqtt")
 assert scheduled == [[2, "testMqttConnection", [overwrite: true]]]
 manager.mainPage()
 assert rendered.options.refreshInterval == 3
-assert rendered.inputs.toString().contains("editMqttSettings")
-assert rendered.inputs.toString().contains("Back")
 assert !rendered.inputs.toString().contains("Broker URL")
 clock.time += 25000L
 children["PHL-42-bridge"].values.mqttStatus = "authentication rejected"
 children["PHL-42-bridge"].values.connectionTestResult = JsonOutput.toJson([id: "old", status: "connection timed out"])
 rendered.paragraphs.clear()
+rendered.inputs.clear()
 manager.mainPage()
 assert !rendered.paragraphs.any { it.contains("authentication rejected") }
+assert rendered.inputs.toString().contains("Broker URL")
+assert rendered.paragraphs.any { it.contains("connection timed out") }
+assert !rendered.options.containsKey("refreshInterval")
+
+manager.appButtonHandler("testMqtt")
 children["PHL-42-bridge"].values.connectionTestResult = JsonOutput.toJson([id: stateMap.testId, status: "authentication rejected"])
 rendered.paragraphs.clear()
+rendered.inputs.clear()
 manager.mainPage()
-assert rendered.options.refreshInterval == 3
+assert !rendered.options.containsKey("refreshInterval")
+assert rendered.inputs.toString().contains("Broker URL")
 assert rendered.paragraphs.any { it.contains("authentication rejected") }
+assert !stateMap.showTestStatus
+
+manager.appButtonHandler("testMqtt")
+children["PHL-42-bridge"].values.mqttStatus = "connection failed"
+children["PHL-42-bridge"].values.connectionTestResult = JsonOutput.toJson([id: stateMap.testId, status: "connection failed"])
+rendered.paragraphs.clear()
+manager.mainPage()
+assert rendered.paragraphs.any { it.contains("connection failed") }
+assert !stateMap.showTestStatus
+
+manager.appButtonHandler("testMqtt")
 children["PHL-42-bridge"].values.mqttStatus = "connected"
 children["PHL-42-bridge"].values.connectionTestResult = JsonOutput.toJson([id: stateMap.testId, status: "connected"])
 rendered.inputs.clear()
@@ -92,12 +109,6 @@ assert rendered.inputs.toString().contains("Broker URL")
 assert rendered.paragraphs.any { it.contains("connected") }
 assert !stateMap.showTestStatus
 clock.time = 123456L
-rendered.inputs.clear()
-manager.appButtonHandler("editMqttSettings")
-manager.mainPage()
-assert !rendered.options.containsKey("refreshInterval")
-assert rendered.inputs.toString().contains("Broker URL")
-assert scheduled.size() == 1
 manager.testMqttConnection()
 assert manager.mqttStatusDisplay("connected").contains("#16803c")
 assert manager.mqttStatusDisplay("connection failed").contains("#dc3545")
